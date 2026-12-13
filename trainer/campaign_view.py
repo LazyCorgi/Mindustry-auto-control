@@ -8,7 +8,7 @@ import shutil
 import subprocess
 import tempfile
 
-from .campaign import CampaignClient, LAUNCH_SUPPLIES, run_sector
+from .campaign import CampaignClient, DefenseOptions, LAUNCH_SUPPLIES, run_sector
 from .env import FileTransport, ROOT, java
 
 
@@ -18,6 +18,7 @@ def main():
     parser.add_argument("--origin", required=True)
     parser.add_argument("--sector", required=True)
     parser.add_argument("--ticks", type=int, default=300_000)
+    parser.add_argument("--defense-model", type=Path, help="Service-aware parameters selected by campaign_eval")
     args = parser.parse_args()
     profile = args.profile.resolve()
     data = profile / "config"
@@ -47,7 +48,7 @@ def run(data, args):
 
     def trace(observation, actions, results):
         row = {key: observation[key] for key in (
-            "name", "tick", "wave", "win_wave", "captured", "lost", "core", "built", "skipped", "queue", "last",
+            "name", "tick", "wave", "win_wave", "captured", "lost", "core", "built", "skipped", "queue", "last", "service_live", "networks",
         )}
         if actions:
             row.update(actions=actions, results=results)
@@ -60,11 +61,17 @@ def run(data, args):
         client.request("open", sector=args.origin)
         opened = client.request("open", sector=args.sector, supplies=LAUNCH_SUPPLIES)
         with (directory / "trace.jsonl").open("w") as trace_file:
-            final, ready = run_sector(client, opened, args.ticks, trace)
+            parameters = json.loads(args.defense_model.read_text())["parameters"] if args.defense_model else {}
+            final, ready = run_sector(client, opened, args.ticks, trace, defense=DefenseOptions(**parameters))
         (directory / "result.json").write_text(json.dumps(final, ensure_ascii=False, indent=2))
         print(json.dumps({"sector": args.sector, "captured": final["captured"], "lost": final["lost"]}), flush=True)
         process.wait()
         return 0 if ready else 1
+    except RuntimeError:
+        if process.poll() == 0:
+            print("Mindustry window closed.", flush=True)
+            return 0
+        raise
     finally:
         if process.poll() is None:
             process.terminate()

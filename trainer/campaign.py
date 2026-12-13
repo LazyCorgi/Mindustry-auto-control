@@ -10,6 +10,7 @@ from pathlib import Path
 import time
 
 from .env import GAME_VERSION, ROOT, LocalWorker
+from .campaign_service import AMMO, CampaignMonitor, supply_priorities
 from .planner import adjacent
 
 
@@ -58,14 +59,32 @@ class Route:
     conveyors: list
 
 
+@dataclass(frozen=True)
+class DefenseOptions:
+    shore_battery: int = 14
+    shore_duos: int = 28
+    shore_arcs: int = 9
+    shore_walls: int = 26
+    shore_generators: int = 3
+    copper_drills: int = 8
+    late_copper_reserve: int = 420
+    shore_scatter: int = 7
+    feedback: bool = True
+    copper_target: float = 1.0
+    expansion_batch: int = 3
+    power_margin: float = 1.15
+
+
 class SectorBoard:
-    def __init__(self, map_data, observation, catalog, denied=()):
+    def __init__(self, map_data, observation, catalog, denied=(), defense=DefenseOptions()):
         self.map = map_data
         self.observation = observation
         self.catalog = catalog
         self.core = anchor(observation["core"])
         self.core_footprint = footprint(self.core, observation["core"]["size"])
         self.stock = observation["stock"].copy()
+        self.reserve_copper = (defense.late_copper_reserve if observation["win_wave"] >= 25
+                               and observation["wave"] >= 25 and not observation["captured"] else 0)
         self.own = [b for b in observation["structures"] if b["team"] == observation["team"]]
         self.occupied = set().union(*(footprint(anchor(b), b["size"]) for b in observation["structures"]))
         self.spawns = [anchor(b) for b in map_data["spawns"]]
@@ -73,6 +92,7 @@ class SectorBoard:
         self.actions = []
         self.researching = set()
         self.denied = denied
+        self.defense = defense
 
     def approach_directions(self):
         count = {}
@@ -111,13 +131,16 @@ class SectorBoard:
         return [b for b in self.own if b["block"] in blocks]
 
     def charge(self, costs):
-        if any(self.stock.get(item, 0) < amount for item, amount in costs.items()):
+        if any(self.stock.get(item, 0) < amount + (self.reserve_copper if item == "copper" else 0)
+               for item, amount in costs.items()):
             return False
         for item, amount in costs.items():
             self.stock[item] -= amount
         return True
 
     def reserve(self, commands):
+        if len(self.actions) + len(commands) > 90:
+            return False
         costs = {}
         for command in commands:
             if (command["block"], command["x"], command["y"]) in self.denied:
@@ -220,13 +243,13 @@ class SectorBoard:
                 return Route(position, count, result)
         return None
 
-    def core_receivers(self):
+    def reachable_receivers(self, targets):
         predecessors = {}
         for belt in self.structures("conveyor", "titanium-conveyor"):
             pos = anchor(belt)
             target = tuple(adjacent(pos))[belt["rotation"]]
             predecessors.setdefault(target, []).append(pos)
-        connected = set(self.core_footprint)
+        connected = set(targets)
         wave = deque(connected)
         while wave:
             for source in predecessors.get(wave.popleft(), ()):
@@ -235,26 +258,35 @@ class SectorBoard:
                     wave.append(source)
         return connected
 
-    def economy(self, resource, amount):
-        receivers = self.core_receivers()
+    def core_receivers(self):
+        return self.reachable_receivers(self.core_footprint)
+
+    def economy(self, resource, amount, separate=False):
+        connected = self.core_receivers()
+        receivers = self.core_footprint if separate else connected
         existing = sum(
-            b.get("ore") == resource and any(near in receivers for cell in footprint(anchor(b), b["size"])
+            b.get("ore") == resource and any(near in connected for cell in footprint(anchor(b), b["size"])
                 for near in adjacent(cell)) for b in self.structures("mechanical-drill", "pneumatic-drill")
         )
         if existing >= amount or not self.catalog["blocks"]["mechanical-drill"]["unlocked"]:
             return False
         paths = self.routes_to(receivers, 39)
         choices = []
-        for position, count in self.nearby_drills(resource, self.core, 36):
-            route = self.drill_route(position, count, receivers, paths)
-            if route is not None:
-                choices.append(route)
-        choices.sort(key=lambda route: (len(route.conveyors) + (4 - route.ore_tiles) * 4,
-                                        distance(route.source, self.core)))
-        return any(self.reserve([build("mechanical-drill", route.source), *reversed(route.conveyors)])
-                   for route in choices)
+        drills = ["mechanical-drill"]
+        upgraded = self.catalog["blocks"].get("pneumatic-drill", {})
+        if self.defense.feedback and upgraded.get("unlocked") and self.stock["graphite"] >= 24:
+            drills.append("pneumatic-drill")
+        for drill in drills:
+            for position, count in self.nearby_drills(resource, self.core, 36, drill):
+                route = self.drill_route(position, count, receivers, paths)
+                if route is not None:
+                    benefit = count * (1.45 if drill == "pneumatic-drill" else 1)
+                    choices.append((len(route.conveyors) - 4 * benefit, drill, route))
+        choices.sort(key=lambda choice: (choice[0], distance(choice[2].source, self.core), choice[2].source))
+        return any(self.reserve([build(drill, route.source), *reversed(route.conveyors)])
+                   for _, drill, route in choices)
 
-    def powered_plant(self, block, resources, product=None):
+    def powered_plant(self, block, resources, product=None, near=()):
         info = self.catalog["blocks"].get(block)
         if not info or not info["unlocked"] or any(self.stock.get(k, 0) < v for k, v in info["cost"].items()):
             return False
@@ -268,7 +300,7 @@ class SectorBoard:
         for dy in (0, -4, 4, -8, 8, -12, 12, -16, 16):
             for dx in (0, -4, 4, -8, 8, -12, 12, -16, 16, 20):
                 pos = core_x + dx, core_y + dy
-                if not self.constructible(pos, info["size"]):
+                if (near and all(math.dist(pos, node) > 5.6 for node in near)) or not self.constructible(pos, info["size"]):
                     continue
                 destination = footprint(pos, info["size"])
                 trial = []
@@ -306,7 +338,7 @@ class SectorBoard:
                 return True
         return False
 
-    def utility(self, block, center=None, radius=8, anchor_near=None):
+    def utility(self, block, center=None, radius=8, anchor_near=None, link_nodes=()):
         info = self.catalog["blocks"].get(block)
         if not info or not info["unlocked"]:
             return False
@@ -315,7 +347,9 @@ class SectorBoard:
         positions = [(x, y) for x in range(center[0] - radius, center[0] + radius + 1)
                      for y in range(center[1] - radius, center[1] + radius + 1)]
         positions.sort(key=lambda pos: (math.dist(pos, origin), distance(pos, self.core), pos))
-        return any(self.constructible(pos, info["size"]) and self.reserve([build(block, pos)]) for pos in positions)
+        return any(self.constructible(pos, info["size"]) and
+                   (not link_nodes or any(math.dist(pos, node) <= 5.6 for node in link_nodes))
+                   and self.reserve([build(block, pos)]) for pos in positions)
 
     def tutorial_power(self):
         obs = self.observation
@@ -422,9 +456,9 @@ class SectorBoard:
             if node.get("parent"):
                 remaining.append(node["parent"])
 
-        obs = self.observation
         graphite_short = self.stock.get("graphite", 0) < needed.get("graphite", 0)
         glass_short = self.stock.get("metaglass", 0) < needed.get("metaglass", 0)
+        silicon_short = self.stock.get("silicon", 0) < needed.get("silicon", 0)
         graphite = self.structures("graphite-press")
         generators = self.structures("combustion-generator")
         if graphite_short and graphite:
@@ -434,13 +468,16 @@ class SectorBoard:
                     if self.reconnect(press, self.core_receivers()):
                         return True
                     return self.haul(anchor(press), self.core, "graphite")
-                if items.get("coal", 0) <= 2 and self.stock.get("coal", 0) >= 4:
-                    return self.haul(self.core, anchor(press), "coal")
+                if items.get("coal", 0) <= 2:
+                    if self.defense.feedback and self.attach_mine(press, "coal", 1.34):
+                        return True
+                    if self.stock.get("coal", 0) >= 4:
+                        return self.haul(self.core, anchor(press), "coal")
         elif graphite_short and self.powered_plant("graphite-press", ["coal"], "graphite"):
             return True
         if graphite_short and self.stock["coal"] < 20 and self.economy("coal", 3):
             return True
-        if not glass_short:
+        if not glass_short and not silicon_short:
             return False
 
         if self.stock["coal"] < 20 and self.economy("coal", 3):
@@ -456,27 +493,62 @@ class SectorBoard:
                     if drill.get("ore") == "coal" and self.reconnect(drill, {anchor(generator)}):
                         return True
 
-        if not glass_short or not self.catalog["blocks"].get("kiln", {}).get("unlocked"):
+        if self.defense.feedback and self.repair_power(False):
+            return True
+        if not generators:
             return False
-        kilns = self.structures("kiln")
-        if not kilns and generators:
-            node = min(self.structures("power-node") or generators, key=lambda b: distance(anchor(b), self.core))
-            return self.utility("kiln", anchor(node), 4, self.core)
+        block, product, inputs = ("kiln", "metaglass", ("lead", "sand")) if glass_short else (
+            "silicon-smelter", "silicon", ("coal", "sand")
+        )
+        if not self.catalog["blocks"].get(block, {}).get("unlocked"):
+            return False
+        producers = self.structures(block)
+        if not producers:
+            power = self.structures("power-node") or generators
+            positions = [anchor(node) for node in power]
+            if self.powered_plant(block, inputs, product, near=positions):
+                return True
+            node = min(positions, key=lambda p: distance(p, self.core))
+            return self.utility(block, node, 4, self.core, positions)
 
-        if kilns:
-            kiln = kilns[0]
-            cargo = kiln.get("items", {})
-            if cargo.get("metaglass", 0) >= 6:
-                if self.reconnect(kiln, self.core_receivers()):
-                    return True
-                return self.haul(anchor(kiln), self.core, "metaglass")
-            if cargo.get("lead", 0) < 6 and self.stock["lead"] >= 6:
-                return self.haul(self.core, anchor(kiln), "lead")
-            if cargo.get("sand", 0) < 6:
-                if self.stock["sand"] < 6:
-                    return self.gather("sand", 120)
-                return self.haul(self.core, anchor(kiln), "sand")
+        crafter = producers[0]
+        cargo = crafter.get("items", {})
+        if cargo.get(product, 0) >= 6:
+            if self.reconnect(crafter, self.core_receivers()):
+                return True
+            return self.haul(anchor(crafter), self.core, product)
+        for material in inputs:
+            if cargo.get(material, 0) >= 6:
+                continue
+            if self.stock[material] >= 6:
+                return self.haul(self.core, anchor(crafter), material)
+            if self.economy(material, 4):
+                return True
+            if material in ("copper", "lead", "sand"):
+                return self.gather(material, 210)
         return False
+
+    def coastal_artillery(self, goal=8):
+        info = self.catalog["blocks"]["hail"]
+        active = [anchor(b) for b in self.structures("hail")]
+        if not info["unlocked"] or len(active) >= goal or self.stock["graphite"] < 17:
+            return False
+        x, y = self.core
+        candidates = []
+        rows = self.map["terrain"]
+        water = [(tx, ty) for tx in range(max(0, x - 23), min(len(rows[0]), x + 24))
+                 for ty in range(max(0, y - 23), min(len(rows), y + 24)) if rows[ty][tx] == "~"]
+        if not water:
+            return False
+        nearest = min(water, key=lambda p: math.dist(p, self.core))
+        dx, dy = nearest[0] - x, nearest[1] - y
+        axis = round(math.atan2(dy, dx) / (math.pi / 4)) % 8
+        for depth in (6, 8, 4, 10, 3, 12):
+            for side in (0, -2, 2, -4, 4, -6, 6):
+                cell = self.frontage(depth, side, axis)
+                if self.constructible(cell, 1) and all(distance(cell, gun) >= 2 for gun in active):
+                    candidates.append(cell)
+        return any(self.armed_build("hail", p) for p in candidates)
 
     def ammo_battery(self, desired):
         """Create split supply along a compact line of turrets on a ground approach."""
@@ -534,7 +606,7 @@ class SectorBoard:
             return True
         if not plants:
             return False
-        if obs["win_wave"] >= 25 and len(plants) < 3 and self.stock["copper"] >= 180:
+        if obs["win_wave"] >= 25 and len(plants) < self.defense.shore_generators and self.stock["copper"] >= 180:
             if self.powered_plant("combustion-generator", ["coal"]):
                 return True
         for generator in plants:
@@ -561,10 +633,26 @@ class SectorBoard:
         if self.catalog["blocks"]["battery"]["unlocked"] and len(self.structures("battery")) < (5 if obs["win_wave"] >= 25 else 2):
             if self.utility("battery", closest, 3, core):
                 return True
-        if self.catalog["blocks"]["mender"]["unlocked"] and len(self.structures("mender")) < 3:
-            if self.utility("mender", core, 3, closest):
+        graph_id = next((b.get("graph") for b in plants if anchor(b) == plant), None)
+        state = next((graph for graph in obs.get("networks", ()) if graph["id"] == graph_id), None)
+
+        def can_power(block):
+            if not self.defense.feedback:
                 return True
-        if self.catalog["blocks"]["arc"]["unlocked"] and len(self.structures("arc")) < (9 if obs["win_wave"] >= 25 else 5):
+            if state is None or state["generation"] <= 0.01:
+                return False
+            usage = self.catalog["blocks"][block].get("power_usage", 0)
+            if block == "arc":
+                usage *= 0.6
+            guaranteed = state["generation"] + state["stored"] / 1500
+            return guaranteed >= self.defense.power_margin * (usage + state["forecast"])
+
+        if (self.catalog["blocks"]["mender"]["unlocked"] and can_power("mender")
+                and len(self.structures("mender")) < (5 if obs["win_wave"] >= 25 else 3)):
+            if self.utility("mender", core, 3, closest, connected if self.defense.feedback else ()):
+                return True
+        if (self.catalog["blocks"]["arc"]["unlocked"] and can_power("arc")
+                and len(self.structures("arc")) < (self.defense.shore_arcs if obs["win_wave"] >= 25 else 5)):
             arcs = [anchor(b) for b in self.structures("arc")]
             positions = [self.frontage(depth, side, axis) for depth, side in
                          ((7, 0), (7, 3), (7, -3), (4, 2), (4, -2), (10, 1), (10, -1), (4, 0))
@@ -584,12 +672,94 @@ class SectorBoard:
                         return True
         return False
 
-    def resupply(self):
+    def attach_mine(self, target, resource, desired_per_second):
+        destination = footprint(anchor(target), target["size"])
+        receivers = self.reachable_receivers(destination)
+        live_sources = [drill for drill in self.structures("mechanical-drill", "pneumatic-drill")
+                        if drill.get("ore") == resource]
+        connected = [drill for drill in live_sources if any(
+            near in receivers for cell in footprint(anchor(drill), drill["size"]) for near in adjacent(cell))]
+        available = sum(drill.get("drill_capacity", drill.get("ore_tiles", 1) * 0.075) for drill in connected)
+        if available >= desired_per_second:
+            return False
+        for source in sorted(live_sources, key=lambda drill: -drill.get("buffered", 0)):
+            if source not in connected and source.get("buffered", 0) >= 3 and self.reconnect(source, receivers):
+                return True
+        paths = self.routes_to(receivers, 33)
+        candidates = []
+        for drill, count in self.nearby_drills(resource, anchor(target), 29):
+            route = self.drill_route(drill, count, receivers, paths)
+            if route:
+                candidates.append(route)
+        candidates.sort(key=lambda route: (len(route.conveyors) - 4 * route.ore_tiles, route.source))
+        return any(self.reserve([build("mechanical-drill", route.source), *reversed(route.conveyors)])
+                   for route in candidates)
+
+    def repair_power(self, dangerous):
+        networks = [n for n in self.observation.get("networks", ()) if n["forecast"] > 0.05]
+        disconnected = [n for n in networks if n["capacity"] < 0.05]
+        energized_nodes = [b for b in self.structures("power-node") if any(
+            n["id"] == b.get("graph") and n["capacity"] > 0 for n in self.observation.get("networks", ()))]
+        for n in disconnected:
+            unpowered = [b for b in self.own if b.get("graph") == n["id"]]
+            for a in unpowered:
+                for b in energized_nodes:
+                    if math.dist(anchor(a), anchor(b)) > 11.2:
+                        continue
+                    x, y = anchor(a)
+                    pos = sorted(((x + dx, y + dy) for dx in range(-5, 6) for dy in range(-5, 6)),
+                                 key=lambda cell: math.dist(cell, anchor(b)))
+                    if any(self.constructible(cell, 1) and math.dist(cell, anchor(b)) <= 5.6
+                           and math.dist(cell, (x, y)) <= 5.6 and self.reserve([build("power-node", cell)])
+                           for cell in pos):
+                        return True
+
+        plants = self.structures("combustion-generator")
+        for generator in plants:
+            if generator.get("items", {}).get("coal", 0) > 1:
+                continue
+            if self.stock["coal"] >= 5:
+                return self.haul(self.core, anchor(generator), "coal")
+            if (not dangerous and self.stock["copper"] >= 90 and
+                    self.attach_mine(generator, "coal", 1.12 * generator.get("fuel_per_second", 0.5))):
+                return True
+        shortage = max(networks, key=lambda n: n["forecast"] - n["generation"], default=None)
+        if shortage is None or dangerous:
+            return False
+        need = shortage["forecast"] * self.defense.power_margin
+        if shortage["generation"] >= need or (shortage["needed"] > 0 and shortage["minimum"] >= 0.95
+                                                and shortage["stored"] > 0.5 * shortage["storage"]):
+            return False
+        if self.stock["copper"] < 100:
+            return False
+        if self.stock["coal"] < 25 and self.economy("coal", 5):
+            return True
+        if shortage["capacity"] < need and len(plants) < max(5, self.defense.shore_generators):
+            nodes = [anchor(b) for b in energized_nodes if b.get("graph") == shortage["id"]]
+            if nodes and self.powered_plant("combustion-generator", ["coal"], near=nodes):
+                return True
+        return False
+
+    def armed_build(self, block, position):
+        item = AMMO.get(block)
+        if not self.defense.feedback or item is None:
+            return self.reserve([build(block, position)])
+        cost = self.catalog["blocks"][block]["cost"]
+        if self.stock.get(item, 0) < cost.get(item, 0) + 10 or len(self.actions) >= 88:
+            return False
+        if not self.reserve([build(block, position)]):
+            return False
+        self.stock[item] -= 10
+        self.actions.append({"kind": "LOAD", "item": item, "x": position[0], "y": position[1]})
+        return True
+
+    def resupply(self, threshold=8):
         for turret in sorted(self.structures("duo", "scatter", "hail", "salvo", "scorch"), key=lambda b: b.get("ammo", 0)):
-            ammo = {"duo": "copper", "scatter": "lead", "hail": "graphite", "salvo": "graphite", "scorch": "coal"}[turret["block"]]
-            if turret["block"] == "duo" and self.stock.get("graphite", 0) >= 10:
+            ammo = AMMO[turret["block"]]
+            if (turret["block"] == "duo" and not self.structures("hail") and
+                    self.stock.get("graphite", 0) >= (3 if self.observation["wave"] >= 25 else 10)):
                 ammo = "graphite"
-            if turret.get("ammo", 0) <= 8 and self.stock.get(ammo, 0) >= 12:
+            if turret.get("ammo", 0) <= threshold and self.stock.get(ammo, 0) >= (3 if threshold > 8 else 12):
                 self.actions.append({"kind": "LOAD", "item": ammo, "x": turret["x"], "y": turret["y"]})
                 return True
         return False
@@ -605,7 +775,26 @@ class SectorBoard:
         positions = [self.frontage(front, side, direction) for front, side in ring for direction in axes]
         return any(self.constructible(pos, info["size"]) and
                    all(distance(pos, other) >= info["size"] + 1 for other in neighbors) and
-                   self.reserve([build(block, pos)]) for pos in positions)
+                   self.armed_build(block, pos) for pos in positions)
+
+    def barriers(self, limit):
+        block = "copper-wall-large"
+        info = self.catalog["blocks"][block]
+        if not info["unlocked"]:
+            self.research(block)
+            return bool(self.actions)
+        alive = len(self.structures(block))
+        if alive >= limit:
+            return False
+        for depth, side in ((9, -1), (9, 1), (9, -3), (9, 3), (9, -5), (9, 5),
+                            (11, 0), (11, -2), (11, 2), (6, 4), (6, -4), (6, 0)):
+            for axis in self.axes:
+                pos = self.frontage(depth, side, axis)
+                if self.constructible(pos, 2) and self.reserve([build(block, pos)]):
+                    alive += 1
+                    if alive >= limit or len(self.actions) >= 4:
+                        return True
+        return bool(self.actions)
 
     def walls(self, goal):
         matching = len(self.structures("copper-wall"))
@@ -618,7 +807,7 @@ class SectorBoard:
                 matching += 1
 
 
-def choose(board, research=(), stock_goal=None):
+def choose(board, research=(), stock_goal=None, monitor=None):
     obs = board.observation
     copper, lead = obs["stock"]["copper"], obs["stock"]["lead"]
     two = obs["name"] != "groundZero" or obs["received"].get("lead", 0) >= 25
@@ -647,11 +836,20 @@ def choose(board, research=(), stock_goal=None):
         if board.recover_industry(research, stock_goal):
             return board.actions
 
+    if not obs["captured"] and obs["win_wave"] >= 25 and obs["wave"] >= 24:
+        inbound = any(distance(anchor(enemy), board.core) < 34 for enemy in obs["enemies"])
+        approaching = obs["wave_timer"] < 1500 or bool(obs["enemies"])
+        if approaching and board.resupply(22 if not inbound else 12):
+            return board.actions
+        if inbound:
+            return []
+    if board.defense.feedback and monitor is not None and supply_priorities(board, monitor):
+        return board.actions
     tutorial_power = obs["name"] == "frozenForest" and not obs["wave_timer_enabled"] and not obs["captured"]
     if two and not tutorial_power and len(board.structures("duo")) < 2 and copper >= 50 and board.turret("duo", "copper"):
         return board.actions
 
-    for resource, amount in (("copper", 8 if obs["win_wave"] >= 18 else 6 if obs["captured"] else 4),
+    for resource, amount in (("copper", board.defense.copper_drills if obs["win_wave"] >= 18 else 6 if obs["captured"] else 4),
                              ("lead", 5 if obs["captured"] or obs["win_wave"] >= 18 else 3)):
         if copper >= 16 and board.economy(resource, amount):
             return board.actions
@@ -664,15 +862,22 @@ def choose(board, research=(), stock_goal=None):
 
     if obs["captured"] and stock_goal:
         for resource, target in stock_goal.items():
-            if obs["stock"][resource] < target and not any(b.get("ore") == resource for b in board.own):
-                if board.gather(resource, min(100, target - obs["stock"][resource])):
+            if resource in ("copper", "lead", "sand") and obs["stock"][resource] < target:
+                if board.gather(resource, min(280, target - obs["stock"][resource])):
                     return board.actions
 
     if two:
-        if not obs["captured"] and obs["win_wave"] >= 25 and board.ammo_battery(14):
+        if not obs["captured"] and obs["win_wave"] >= 25 and obs["wave"] <= 24:
+            if len(board.structures("duo")) >= 4 and board.coastal_artillery():
+                return board.actions
+        if not obs["captured"] and obs["win_wave"] >= 25 and board.ammo_battery(board.defense.shore_battery):
             return board.actions
         if not obs["captured"] and obs["wave"] > 3 and board.resupply():
             return board.actions
+        if not obs["captured"] and obs["win_wave"] >= 18 and len(board.structures("duo")) >= 5:
+            limit = 18 if obs["win_wave"] >= 25 else 10
+            if copper > 170 and board.barriers(limit):
+                return board.actions
         if not obs["captured"] and obs["win_wave"] >= 18 and len(board.structures("duo")) >= 4:
             if not board.structures("graphite-press") and board.powered_plant("graphite-press", ["coal"], "graphite"):
                 return board.actions
@@ -684,7 +889,7 @@ def choose(board, research=(), stock_goal=None):
         if board.actions:
             return board.actions
         if tech["copper-wall"]["unlocked"]:
-            board.walls(26 if obs["win_wave"] >= 25 else 10 if obs["win_wave"] >= 18 else 6)
+            board.walls(board.defense.shore_walls if obs["win_wave"] >= 25 else 10 if obs["win_wave"] >= 18 else 6)
         if len(board.structures("scatter")) < 1 and copper >= 85 and lead >= 80:
             board.turret("scatter", "lead")
         if not obs["captured"]:
@@ -698,25 +903,33 @@ def choose(board, research=(), stock_goal=None):
                 return board.actions
             if len(board.structures("scatter")) < 2 and board.turret("scatter", "lead"):
                 return board.actions
-            if board.battery("duo", 28 if obs["win_wave"] >= 25 else 20 if obs["win_wave"] >= 18 else 16 if obs["win_wave"] >= 15 else 11):
+            if obs["win_wave"] >= 25 and board.battery("scatter", board.defense.shore_scatter):
+                return board.actions
+            if board.battery("duo", board.defense.shore_duos if obs["win_wave"] >= 25 else 20 if obs["win_wave"] >= 18 else 16 if obs["win_wave"] >= 15 else 11):
                 return board.actions
             board.battery("scatter", 7 if obs["win_wave"] >= 15 else 5)
     return board.actions
 
 
-def run_sector(client, opened, limit, trace, research=(), launch_stock=None):
+def run_sector(client, opened, limit, trace, research=(), launch_stock=None, defense=DefenseOptions()):
     obs, map_data, catalog = (opened[key] for key in ("observation", "map", "catalog"))
     detailed_structures = [b for b in obs["structures"] if b["team"] != obs["team"]]
     blocked_area = obs["area"]
     start = obs["tick"]
     catalog_tick = start
     denied = set()
+    monitor = CampaignMonitor(obs, defense.copper_target)
+    saved_tick = None
     while not obs["lost"] and obs["tick"] - start < limit:
         ready = all(catalog["research"].get(name, {}).get("unlocked", False) for name in research)
         ready = ready and all(obs["stock"].get(item, 0) >= count for item, count in (launch_stock or {}).items())
-        if obs["captured"] and ready:
+        if obs["captured"] and saved_tick is None:
             client.request("save")
-            return obs, True
+            saved_tick = obs["tick"]
+        if obs["captured"] and ready:
+            if saved_tick != obs["tick"]:
+                client.request("save")
+            return {**obs, "service": monitor.summary()}, True
         if obs["area"] != blocked_area:
             refreshed = client.request("observe")
             obs, map_data, catalog = (refreshed[key] for key in ("observation", "map", "catalog"))
@@ -724,7 +937,7 @@ def run_sector(client, opened, limit, trace, research=(), launch_stock=None):
             denied.clear()
             detailed_structures = [b for b in obs["structures"] if b["team"] != obs["team"]]
         state = {**obs, "structures": [b for b in obs["structures"] if b["team"] == obs["team"]] + detailed_structures}
-        actions = choose(SectorBoard(map_data, state, catalog, denied), research, launch_stock) if not obs["queue"] else []
+        actions = choose(SectorBoard(map_data, state, catalog, denied, defense), research, launch_stock, monitor) if not obs["queue"] else []
         threatened = obs["core"] and any(distance(anchor(enemy), anchor(obs["core"])) < 42 for enemy in obs["enemies"])
         ticks = 120 if actions or obs["queue"] or threatened else 600
         refresh_catalog = bool(actions) or obs["tick"] - catalog_tick >= 900
@@ -735,17 +948,23 @@ def run_sector(client, opened, limit, trace, research=(), launch_stock=None):
         if refresh_catalog:
             catalog = reply["catalog"]
             catalog_tick = obs["tick"]
+        monitor.observe(obs)
+        obs["service_live"] = {
+            "copper_per_second": round(monitor.rate, 3), "target_copper_per_second": round(monitor.wanted_rate, 3),
+            "dry_turrets": sum(b.get("ammo") == 0 and "ammo_capacity" in b for b in obs["structures"]
+                               if b["team"] == obs["team"]),
+        }
         trace(obs, actions, reply["results"])
     if not obs["lost"]:
         client.request("save")
-    return obs, False
+    return {**obs, "service": monitor.summary()}, False
 
 
 MAIN_PATH = (
     ("groundZero", ()),
     ("frozenForest", ("junction", "router")),
     ("crateredBattleground", ("mender", "combustion-generator")),
-    ("ruinousShores", ("graphite-press", "kiln", "mechanical-pump")),
+    ("ruinousShores", ("graphite-press", "kiln", "mechanical-pump", "hail")),
     ("windsweptIslands", ("pneumatic-drill", "hail", "silicon-smelter", "steam-generator")),
 )
 LAUNCH_SUPPLIES = {"copper": 800, "lead": 450}
@@ -761,6 +980,8 @@ def main():
     parser.add_argument("--launch-copper", type=int, default=LAUNCH_SUPPLIES["copper"])
     parser.add_argument("--launch-lead", type=int, default=LAUNCH_SUPPLIES["lead"])
     parser.add_argument("--launch-graphite", type=int, default=0)
+    parser.add_argument("--defense-model", type=Path, help="Defense parameters selected by trainer.campaign_eval")
+    parser.add_argument("--seed", type=int, help="Seed the game's native random stream in headless mode")
     args = parser.parse_args()
     args.profile.mkdir(parents=True, exist_ok=True)
     start = time.monotonic()
@@ -773,10 +994,11 @@ def main():
 
 
 def run(args, start):
+    defense = DefenseOptions(**json.loads(args.defense_model.read_text())["parameters"]) if args.defense_model else DefenseOptions()
     supplies = {item: amount for item, amount in {
         "copper": args.launch_copper, "lead": args.launch_lead, "graphite": args.launch_graphite,
     }.items() if amount > 0}
-    with LocalWorker(args.profile.resolve(), campaign=True) as worker, (args.profile / "trace.jsonl").open("a") as log:
+    with LocalWorker(args.profile.resolve(), campaign=True, campaign_seed=args.seed) as worker, (args.profile / "trace.jsonl").open("a") as log:
         client = CampaignClient(worker)
         opened = client.request("open", sector=args.sector)
         last = None
@@ -785,7 +1007,7 @@ def run(args, start):
             nonlocal last
             summary = {key: obs[key] for key in (
                 "name", "tick", "wave", "win_wave", "wave_timer_enabled", "flags", "captured", "lost",
-                "core", "built", "skipped", "queue", "activity", "last", "received",
+                "core", "built", "skipped", "queue", "activity", "last", "received", "service_live", "networks",
             )}
             summary["stock"] = {k: v for k, v in obs["stock"].items() if v}
             if obs["enemies"]:
@@ -815,10 +1037,10 @@ def run(args, start):
                     research = dict(MAIN_PATH)[next_name]
                     core_cost = opened["catalog"]["launch_core_cost"]
                     stock = {item: core_cost.get(item, 0) + amount for item, amount in supplies.items()}
-            final, ready = run_sector(client, opened, args.ticks, trace, research, stock)
+            final, ready = run_sector(client, opened, args.ticks, trace, research, stock, defense)
             print(json.dumps({
                 "sector": name, "captured": final["captured"], "lost": final["lost"], "wave": final["wave"],
-                "built": final["built"], "ready_for_next_sector": ready,
+                "built": final["built"], "ready_for_next_sector": ready, "service": final["service"],
                 "wall_seconds": round(time.monotonic() - start, 2),
             }), flush=True)
             if not ready:

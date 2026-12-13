@@ -27,7 +27,10 @@ import mindustry.world.blocks.ConstructBlock.ConstructBuild;
 import mindustry.world.blocks.defense.turrets.Turret.TurretBuild;
 import mindustry.world.blocks.defense.turrets.ItemTurret;
 import mindustry.world.blocks.defense.turrets.ItemTurret.ItemTurretBuild;
+import mindustry.world.blocks.production.Drill;
 import mindustry.world.blocks.production.Drill.DrillBuild;
+import mindustry.world.blocks.power.PowerGraph;
+import mindustry.world.blocks.power.PowerGenerator;
 import mindustry.world.blocks.storage.CoreBlock;
 import mindustry.world.blocks.storage.CoreBlock.CoreBuild;
 
@@ -43,6 +46,7 @@ final class Campaign {
     private final Vec2 course = new Vec2();
     private final ArrayDeque<Order> queue = new ArrayDeque<>();
     private final Set<Integer> pendingTiles = new HashSet<>();
+    private final Set<Integer> pendingCargo = new HashSet<>();
     private final boolean realtime;
     private Player pilot;
     private Sector sector;
@@ -50,6 +54,8 @@ final class Campaign {
     private BuildPlan buildingPlan;
     private float started, elapsed;
     private int built, skipped;
+    private int serviceCopper, readyGuns, itemGuns, stressedGrids;
+    private float nextServiceCheck, shownCopperRate;
     private String lastResult = "";
     boolean captured;
 
@@ -121,14 +127,22 @@ final class Campaign {
         if (current()) save();
         queue.clear();
         pendingTiles.clear();
+        pendingCargo.clear();
         active = null;
         buildingPlan = null;
         elapsed = 0;
         built = skipped = 0;
+        serviceCopper = readyGuns = itemGuns = stressedGrids = 0;
+        nextServiceCheck = 0;
+        shownCopperRate = 0;
         lastResult = "";
 
         logic.reset();
-        if (headless) Time.setInternalTime(0);
+        if (headless) {
+            Time.setInternalTime(0);
+            Long seed = Long.getLong("autocontrol.campaign.seed");
+            if (seed != null) arc.math.Mathf.rand.setSeed(seed ^ target.id * 0x9E3779B97F4A7C15L);
+        }
         sector = target;
         if (existing) {
             SaveIO.load(file(target), world.makeSectorContext(target));
@@ -181,7 +195,9 @@ final class Campaign {
             "   |   Next  " + Math.max(0, Math.round(state.wavetime / 60f)) + "s\n" +
             "Core  " + (core == null ? 0 : Math.round(core.health)) +
             "   |   Queued  " + (queue.size() + (active == null ? 0 : 1)) +
-            "   |   Built  " + built;
+            "   |   Built  " + built + "\n" +
+            "Copper/s  " + arc.util.Strings.fixed(shownCopperRate, 1) +
+            "   |   Ammo ready  " + readyGuns + "/" + itemGuns + "   |   Low power grids  " + stressedGrids;
     }
 
     boolean current() { return sector != null && state.isCampaign() && state.getSector() == sector && state.isGame(); }
@@ -241,6 +257,7 @@ final class Campaign {
         if (kind.equals("CANCEL")) {
             queue.clear();
             pendingTiles.clear();
+            pendingCargo.clear();
             active = null;
             buildingPlan = null;
             if (!pilot.dead()) {
@@ -266,10 +283,23 @@ final class Campaign {
             }
             case "LOAD" -> {
                 Item ammo = content.getByName(ContentType.item, command.getString("item", ""));
-                if (!(tile.build instanceof ItemTurretBuild turret) || turret.team != state.rules.defaultTeam ||
-                    ammo == null || !((ItemTurret)turret.block).ammoTypes.containsKey(ammo)) return "invalid-ammo-target";
-                if (!pendingTiles.add(tile.pos())) return "already-queued";
-                queue.add(new Order(kind, turret.tile, null, null, ammo, 0, 0));
+                if (ammo == null) return "invalid-ammo-target";
+                Tile destination = tile;
+                ItemTurret type = null;
+                if (tile.build instanceof ItemTurretBuild turret && turret.team == state.rules.defaultTeam) {
+                    destination = turret.tile;
+                    type = (ItemTurret)turret.block;
+                } else {
+                    for (Order order : queue) {
+                        if (order.tile == tile && order.block instanceof ItemTurret planned) {
+                            type = planned;
+                            break;
+                        }
+                    }
+                }
+                if (type == null || !type.ammoTypes.containsKey(ammo)) return "invalid-ammo-target";
+                if (!pendingCargo.add(destination.pos())) return "already-queued";
+                queue.add(new Order(kind, destination, null, null, ammo, 0, 0));
             }
             case "HAUL" -> {
                 Item item = content.getByName(ContentType.item, command.getString("item", ""));
@@ -280,7 +310,7 @@ final class Campaign {
                         source.build.items == null || destination.items == null || source.build == destination) {
                     return "invalid-haul";
                 }
-                if (!pendingTiles.add(destination.pos())) return "already-queued";
+                if (!pendingCargo.add(destination.pos())) return "already-queued";
                 queue.add(new Order(kind, destination.tile, source.build.tile, null, item, 0, 0));
             }
             case "GATHER" -> {
@@ -303,7 +333,7 @@ final class Campaign {
 
     private void finish(String result, boolean successful) {
         lastResult = result;
-        if (active.kind.equals("LOAD") || active.kind.equals("HAUL")) pendingTiles.remove(active.tile.pos());
+        if (active.kind.equals("LOAD") || active.kind.equals("HAUL")) pendingCargo.remove(active.tile.pos());
         if (active.kind.equals("BUILD")) {
             pendingTiles.remove(active.tile.pos());
             if (successful) built++;
@@ -444,6 +474,25 @@ final class Campaign {
     void afterTick(float delta) {
         if (!current()) return;
         elapsed += delta;
+        if (realtime && elapsed >= nextServiceCheck) {
+            int copper = state.stats.coreItemCount.get(mindustry.content.Items.copper);
+            shownCopperRate = nextServiceCheck == 0 ? 0 : Math.max(0, copper - serviceCopper) / 8f;
+            serviceCopper = copper;
+            nextServiceCheck = elapsed + 480;
+            itemGuns = readyGuns = 0;
+            Set<PowerGraph> stressed = new HashSet<>();
+            for (Building b : state.rules.defaultTeam.data().buildings) {
+                if (b instanceof ItemTurretBuild gun) {
+                    itemGuns++;
+                    if (gun.totalAmmo > 0) readyGuns++;
+                }
+                if (b.power != null && b.block.consPower != null && !b.block.consPower.buffered &&
+                        b.power.graph.getLastPowerNeeded() > 0.05f && b.power.status < 0.85f) {
+                    stressed.add(b.power.graph);
+                }
+            }
+            stressedGrids = stressed.size();
+        }
     }
 
     Jval map() {
@@ -503,6 +552,7 @@ final class Campaign {
     Jval snapshot(boolean detailed) {
         CoreBuild core = state.rules.defaultTeam.core();
         Jval stock = Jval.newObject(), received = Jval.newObject(), structures = Jval.newArray(), hostiles = Jval.newArray();
+        Set<PowerGraph> graphs = new HashSet<>();
         if (core != null) for (Item item : content.items()) {
             stock.put(item.name, core.items.get(item));
             if (state.stats.coreItemCount.get(item) > 0) received.put(item.name, state.stats.coreItemCount.get(item));
@@ -513,16 +563,28 @@ final class Campaign {
                 Jval entry = point(building.tile).put("block", building.block.name).put("size", building.block.size)
                     .put("rotation", building.rotation).put("health", building.health).put("team", building.team.id)
                     .put("max_health", building.maxHealth);
-                if (building instanceof TurretBuild t) entry.put("ammo", t.totalAmmo).put("shots", t.totalShots);
-                if (building.power != null) entry.put("power", building.power.status);
+                if (building instanceof TurretBuild t) {
+                    entry.put("ammo", t.totalAmmo).put("shots", t.totalShots);
+                    if (t instanceof ItemTurretBuild) entry.put("ammo_capacity", ((ItemTurret)t.block).maxAmmo);
+                }
+                if (building.power != null) {
+                    entry.put("power", building.power.status).put("graph", building.power.graph.getID());
+                    if (team == state.rules.defaultTeam) graphs.add(building.power.graph);
+                }
                 if (building.block == Blocks.graphitePress || building.block == Blocks.combustionGenerator ||
                     building.block == Blocks.kiln || building.block == Blocks.siliconSmelter) {
                     Jval inventory = Jval.newObject();
                     building.items.each((item, amount) -> inventory.put(item.name, amount));
                     entry.put("items", inventory).put("efficiency", building.efficiency);
+                    if (building.block instanceof mindustry.world.blocks.power.ConsumeGenerator generator) {
+                        entry.put("fuel_per_second", 60f / generator.itemDuration);
+                    }
                 }
                 if (building instanceof DrillBuild d && d.dominantItem != null) {
-                    entry.put("ore", d.dominantItem.name).put("ore_tiles", d.dominantItems);
+                    entry.put("ore", d.dominantItem.name).put("ore_tiles", d.dominantItems)
+                        .put("drill_rate", 60f * d.lastDrillSpeed)
+                        .put("drill_capacity", 60f * d.dominantItems / ((Drill)d.block).getDrillTime(d.dominantItem))
+                        .put("buffered", d.items.total());
                 }
                 structures.add(entry);
             }
@@ -533,6 +595,28 @@ final class Campaign {
                     .put("type", unit.type.name).put("health", unit.health).put("flying", unit.isFlying()));
             }
         }
+        Jval networks = Jval.newArray();
+        graphs.stream().sorted(java.util.Comparator.comparingInt(PowerGraph::getID)).forEach(graph -> {
+            float supplied = 0f, capacity = 0f, forecast = 0f, minimum = 1f;
+            for (Building producer : graph.producers) {
+                if (producer.enabled) {
+                    supplied += producer.getPowerProduction();
+                    if (producer.block instanceof PowerGenerator generator) capacity += generator.powerProduction;
+                }
+            }
+            for (Building consumer : graph.consumers) {
+                if (!consumer.enabled || consumer.block.consPower == null || consumer.block.consPower.buffered) continue;
+                float usage = consumer.block.consPower.usage;
+                // Conditional weapons draw according to the threats they can engage.
+                forecast += usage * (consumer instanceof TurretBuild ? 0.6f : 1f);
+                minimum = Math.min(minimum, consumer.power.status);
+            }
+            networks.add(Jval.newObject().put("id", graph.getID())
+                .put("generation", supplied).put("capacity", capacity).put("forecast", forecast)
+                .put("needed", graph.getPowerNeeded() / Math.max(Time.delta, 0.001f))
+                .put("stored", graph.getBatteryStored()).put("storage", graph.getTotalBatteryCapacity())
+                .put("minimum", minimum).put("consumers", graph.consumers.size).put("producers", graph.producers.size));
+        });
         Jval flags = Jval.newArray();
         for (String flag : state.rules.objectiveFlags) flags.add(flag);
         Jval area = Jval.newArray();
@@ -547,7 +631,7 @@ final class Campaign {
             .put("wave", state.wave).put("win_wave", state.rules.winWave).put("wave_timer", Math.round(state.wavetime))
             .put("spawn_radius", state.rules.dropZoneRadius / tilesize).put("team", state.rules.defaultTeam.id)
             .put("waves", state.rules.waves).put("wave_timer_enabled", state.rules.waveTimer).put("captured", captured).put("lost", state.gameOver).put("attack", state.rules.attackMode)
-            .put("stock", stock).put("received", received).put("structures", structures).put("enemies", hostiles)
+            .put("stock", stock).put("received", received).put("networks", networks).put("structures", structures).put("enemies", hostiles)
             .put("core", core == null ? Jval.NULL : point(core.tile).put("health", core.health).put("size", core.block.size))
             .put("pilot", pilot.dead() ? Jval.NULL : Jval.newObject().put("x", pilot.x / tilesize).put("y", pilot.y / tilesize))
             .put("queue", queue.size() + (active == null ? 0 : 1)).put("built", built).put("skipped", skipped)
@@ -561,7 +645,8 @@ final class Campaign {
                 Jval cost = Jval.newObject();
                 for (ItemStack s : block.requirements) cost.put(s.item.name, Math.round(s.amount * state.rules.buildCostMultiplier));
                 blocks.put(block.name, Jval.newObject().put("unlocked", block.unlockedHost())
-                    .put("size", block.size).put("cost", cost));
+                    .put("size", block.size).put("cost", cost)
+                    .put("power_usage", block.consPower == null || block.consPower.buffered ? 0f : block.consPower.usage));
             }
         }
         for (TechNode n : TechTree.all) if (n.planet == null || n.planet == Planets.serpulo) {

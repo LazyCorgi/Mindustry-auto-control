@@ -31,9 +31,10 @@ class Transport(Protocol):
 
 
 class LocalWorker:
-    def __init__(self, workdir=None, campaign=False):
+    def __init__(self, workdir=None, campaign=False, campaign_seed=None):
         self.workdir = workdir
         self.campaign = campaign
+        self.campaign_seed = campaign_seed
 
     def __enter__(self):
         self.directory = tempfile.TemporaryDirectory(prefix="mindustry-worker-") if self.workdir is None else None
@@ -44,8 +45,11 @@ class LocalWorker:
             classpath = os.pathsep.join(str(ROOT / path) for path in (
                 "build/autocontrol.jar", ".cache/server-release.jar"
             ))
-            command = [java(), "-XX:ActiveProcessorCount=2", "-Xmx768m" if self.campaign else "-Xmx384m",
-                       "-cp", classpath, "autocontrol.Worker"]
+            command = [java(), "-XX:-UsePerfData", "-Xlog:all=warning:stderr", "-XX:ActiveProcessorCount=2",
+                       "-Xmx768m" if self.campaign else "-Xmx384m"]
+            if self.campaign_seed is not None:
+                command.append(f"-Dautocontrol.campaign.seed={self.campaign_seed}")
+            command.extend(["-cp", classpath, "autocontrol.Worker"])
             if self.campaign:
                 command.append("--campaign")
             self.process = subprocess.Popen(
@@ -93,7 +97,10 @@ class LocalWorker:
                 self.fail("Mindustry worker closed its response stream")
             self.frames.extend(chunk)
         line, _, self.frames = self.frames.partition(b"\n")
-        return json.loads(line)
+        try:
+            return json.loads(line)
+        except (json.JSONDecodeError, UnicodeError):
+            self.fail(f"Invalid Mindustry response: {line[:180]!r}")
 
     def fail(self, message):
         self.log.seek(0, os.SEEK_END)

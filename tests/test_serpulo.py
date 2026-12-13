@@ -4,7 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from trainer.campaign import CampaignClient, SectorBoard
+from trainer.campaign import CampaignClient, SectorBoard, build
 from trainer.env import LocalWorker
 
 
@@ -56,3 +56,27 @@ class SerpuloCampaign(unittest.TestCase):
                 restored = CampaignClient(worker).request("open", sector="groundZero")
                 self.assertEqual(restored["observation"]["stock"]["copper"], obs["stock"]["copper"])
                 self.assertTrue(restored["catalog"]["blocks"]["mechanical-drill"]["unlocked"])
+
+
+    def test_ammunition_can_depend_on_queued_construction(self):
+        with LocalWorker(campaign=True) as worker:
+            client = CampaignClient(worker)
+            opened = client.request("open", sector="groundZero")
+            board = SectorBoard(opened["map"], opened["observation"], opened["catalog"])
+            self.assertTrue(board.gather("copper", 125))
+            response = client.request("step", ticks=600, actions=board.actions)
+            for _ in range(6):
+                if response["observation"]["queue"] == 0:
+                    break
+                response = client.request("step", ticks=600, actions=[])
+            cell = (board.core[0], board.core[1] + 5)
+            order = [
+                {"kind": "RESEARCH", "name": "duo"},
+                build("duo", cell),
+                {"kind": "LOAD", "item": "copper", "x": cell[0], "y": cell[1]},
+            ]
+            outcome = client.request("step", ticks=600, actions=order)
+            self.assertEqual(outcome["results"], ["researched", "queued", "queued"])
+            turret = next(b for b in outcome["observation"]["structures"] if b["block"] == "duo" and b["team"] == 1)
+            self.assertEqual(turret["ammo"], turret["ammo_capacity"])
+            self.assertEqual(outcome["observation"]["stock"]["copper"], 25)
