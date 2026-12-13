@@ -1,0 +1,306 @@
+[
+  {
+    "scenario": "TransportTiny",
+    "seed": 2031,
+    "trace": [
+      {
+        "action": {
+          "kind": "PLACE",
+          "block": "conveyor",
+          "x": 3,
+          "y": 8,
+          "rotation": 3
+        },
+        "result": "ACCEPTED"
+      },
+      {
+        "action": {
+          "kind": "PLACE",
+          "block": "conveyor",
+          "x": 3,
+          "y": 7,
+          "rotation": 0
+        },
+        "result": "ACCEPTED"
+      },
+      {
+        "action": {
+          "kind": "PLACE",
+          "block": "conveyor",
+          "x": 4,
+          "y": 7,
+          "rotation": 0
+        },
+        "result": "ACCEPTED"
+      },
+      {
+        "action": {
+          "kind": "PLACE",
+          "block": "conveyor",
+          "x": 5,
+          "y": 7,
+          "rotation": 1
+        },
+        "result": "ACCEPTED"
+      }
+    ]
+  },
+  {
+    "scenario": "ProductionTiny",
+    "seed": 42,
+    "trace": [
+      {
+        "action": {
+          "kind": "PLACE",
+          "block": "graphite-press",
+          "x": 8,
+          "y": 7,
+          "rotation": 0
+        },
+        "result": "ACCEPTED"
+      },
+      {
+        "action": {
+          "kind": "PLACE",
+          "block": "conveyor",
+          "x": 13,
+          "y": 8,
+          "rotation": 0
+        },
+        "result": "ACCEPTED"
+      },
+      {
+        "action": {
+          "kind": "PLACE",
+          "block": "conveyor",
+          "x": 12,
+          "y": 8,
+          "rotation": 0
+        },
+        "result": "ACCEPTED"
+      },
+      {
+        "action": {
+          "kind": "PLACE",
+          "block": "conveyor",
+          "x": 11,
+          "y": 8,
+          "rotation": 0
+        },
+        "result": "ACCEPTED"
+      }
+    ]
+  },
+  {
+    "scenario": "SiliconTiny",
+    "seed": 5001,
+    "trace": [
+      {
+        "action": {
+          "kind": "PLACE",
+          "block": "silicon-smelter",
+          "x": 3,
+          "y": 6,
+          "rotation": 0
+        },
+        "result": "ACCEPTED"
+      },
+      {
+        "action": {
+          "kind": "PLACE",
+          "block": "conveyor",
+          "x": 13,
+          "y": 9,
+          "rotation": 0
+        },
+        "result": "ACCEPTED"
+      },
+      {
+        "action": {
+          "kind": "PLACE",
+          "block": "conveyor",
+          "x": 13,
+          "y": 8,
+          "rotation": 1
+        },
+        "result": "ACCEPTED"
+      },
+      {
+        "action": {
+          "kind": "PLACE",
+          "block": "conveyor",
+          "x": 13,
+          "y": 7,
+          "rotation": 1
+        },
+        "result": "ACCEPTED"
+      }
+    ]
+  },
+  {
+    "scenario": "RepairTiny",
+    "seed": 5002,
+    "trace": [
+      {
+        "action": {
+          "kind": "PLACE",
+          "block": "silicon-smelter",
+          "x": 3,
+          "y": 6,
+          "rotation": 0
+        },
+        "result": "ACCEPTED"
+      },
+      {
+        "action": {
+          "kind": "PLACE",
+          "block": "conveyor",
+          "x": 13,
+          "y": 8,
+          "rotation": 0
+        },
+        "result": "ACCEPTED"
+      },
+      {
+        "action": {
+          "kind": "PLACE",
+          "block": "conveyor",
+          "x": 13,
+          "y": 7,
+          "rotation": 1
+        },
+        "result": "ACCEPTED"
+      },
+      {
+        "action": {
+          "kind": "PLACE",
+          "block": "conveyor",
+          "x": 13,
+          "y": 6,
+          "rotation": 1
+        },
+        "result": "ACCEPTED"
+      }
+    ]
+  },
+  {
+    "scenario": "DefenseTiny",
+    "seed": 7001,
+    "trace": [
+      {
+        "action": {
+          "kind": "PLACE",
+          "block": "graphite-press",
+          "x": 12,
+          "y": 6,
+          "rotation": 0
+        },
+        "result": "ACCEPTED"
+      },
+      {
+        "action": {
+          "kind": "PLACE",
+          "block": "conveyor",
+          "x": 12,
+          "y": 8,
+          "rotation": 3
+        },
+        "result": "ACCEPTED"
+      },
+      {
+        "action": {
+          "kind": "PLACE",
+          "block": "conveyor",
+          "x": 12,
+          "y": 9,
+          "rotation": 3
+        },
+        "result": "ACCEPTED"
+      },
+      {
+        "action": {
+          "kind": "PLACE",
+          "block": "conveyor",
+          "x": 11,
+          "y": 9,
+          "rotation": 0
+        },
+        "result": "ACCEPTED"
+      }
+    ]
+  },
+  {
+    "scenario": "TacticsTiny",
+    "seed": 9002,
+    "trace": [
+      {
+        "action": {
+          "kind": "ATTACK",
+          "target": 1
+        },
+        "result": "ACCEPTED"
+      },
+      {
+        "action": {
+          "kind": "WAIT"
+        },
+        "result": "WAIT"
+      },
+      {
+        "action": {
+          "kind": "WAIT"
+        },
+        "result": "WAIT"
+      },
+      {
+        "action": {
+          "kind": "WAIT"
+        },
+        "result": "WAIT"
+      }
+    ]
+  },
+  {
+    "scenario": "JointTiny",
+    "seed": 10001,
+    "trace": [
+      {
+        "action": {
+          "kind": "ATTACK",
+          "target": 1
+        },
+        "result": "ACCEPTED"
+      },
+      {
+        "action": {
+          "kind": "PLACE",
+          "block": "graphite-press",
+          "x": 3,
+          "y": 6,
+          "rotation": 0
+        },
+        "result": "ACCEPTED"
+      },
+      {
+        "action": {
+          "kind": "PLACE",
+          "block": "conveyor",
+          "x": 13,
+          "y": 7,
+          "rotation": 0
+        },
+        "result": "ACCEPTED"
+      },
+      {
+        "action": {
+          "kind": "PLACE",
+          "block": "conveyor",
+          "x": 13,
+          "y": 6,
+          "rotation": 1
+        },
+        "result": "ACCEPTED"
+      }
+    ]
+  }
+]

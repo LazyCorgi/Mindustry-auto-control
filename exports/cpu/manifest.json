@@ -1,0 +1,9 @@
+{
+  "game": "160.8",
+  "upstream_commit": "19a0f40d44514f4802a8b79770456e7e32e34da0",
+  "observation_schema": "tiny-v2",
+  "action_schema": "tile-squad-v2",
+  "python": "3.12",
+  "execution": "CPU policy and Mindustry native construction and combat",
+  "training_seed": 17
+}

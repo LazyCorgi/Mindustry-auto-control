@@ -26,6 +26,8 @@ public final class DesktopBridge extends Mod {
         requestPath = Path.of(directory, "request.json");
         responsePath = Path.of(directory, "response.json");
         Events.on(ClientLoadEvent.class, event -> {
+            Core.settings.put("backgroundpause", false);
+            Core.graphics.setTitle("Mindustry | Auto Control");
             Core.scene.table(table -> {
                 table.top().margin(12f);
                 table.table(mindustry.ui.Styles.black6, panel -> {
@@ -48,7 +50,7 @@ public final class DesktopBridge extends Mod {
         return "[accent]AUTO CONTROL[]  /  " + phase + "\n" +
             "Delivered " + scene.product() + "  " + scene.delivered() + "\n" +
             windows + "  " + scene.recent(Scenario.window) + " / " + scene.recent(0) +
-            "   |   Core copper  " + scene.copper() + "   Lead  " + scene.lead();
+            "   |   Core copper  " + scene.copper() + "   Lead  " + scene.lead() + scene.operationStatus();
     }
 
     private void read() {

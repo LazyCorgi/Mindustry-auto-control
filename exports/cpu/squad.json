@@ -1,0 +1,54 @@
+{
+  "schema": "squad-values-v1",
+  "game": "160.8",
+  "training_seed": 17,
+  "training_maps": 96,
+  "train_seeds": [
+    8100,
+    8612
+  ],
+  "values": {
+    "south/3": {
+      "front": 4.77420918367347,
+      "weak": 4.776054421768708,
+      "screen": 4.775714285714287
+    },
+    "north/2": {
+      "front": 4.822678571428571,
+      "weak": 4.821607142857143,
+      "screen": 4.796190476190477
+    },
+    "north/3": {
+      "front": 4.751666666666667,
+      "weak": 4.7475000000000005,
+      "screen": 4.756944444444445
+    },
+    "south/2": {
+      "front": 4.835865800865801,
+      "weak": 4.837835497835499,
+      "screen": 4.833084415584416
+    }
+  },
+  "counts": {
+    "south/3": {
+      "front": 28,
+      "weak": 28,
+      "screen": 28
+    },
+    "north/2": {
+      "front": 28,
+      "weak": 28,
+      "screen": 28
+    },
+    "north/3": {
+      "front": 18,
+      "weak": 18,
+      "screen": 18
+    },
+    "south/2": {
+      "front": 22,
+      "weak": 22,
+      "screen": 22
+    }
+  }
+}

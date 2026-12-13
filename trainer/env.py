@@ -12,7 +12,7 @@ from typing import Protocol
 ROOT = Path(__file__).resolve().parents[1]
 WAIT = {"kind": "WAIT"}
 GAME_VERSION = "160.8"
-SCENARIOS = ("TransportTiny", "ProductionTiny", "SiliconTiny", "RepairTiny")
+SCENARIOS = ("TransportTiny", "ProductionTiny", "SiliconTiny", "RepairTiny", "DefenseTiny", "TacticsTiny", "JointTiny")
 
 
 def java() -> str:
@@ -167,7 +167,19 @@ def legal_actions(observation):
                     yield place(x, y, rotation)
             if mask & 16:
                 yield place(x, y, 0, observation["factory"]["block"])
+    for tile in observation.get("defense", {}).get("place_turret", ()):
+        yield place(tile["x"], tile["y"], 0, "duo")
     for tile in observation.get("remove", ()):
         yield {"kind": "REMOVE", **tile}
     if observation["cancel"]:
         yield {"kind": "CANCEL_PLAN"}
+    tactics = observation.get("tactics")
+    if tactics is not None and tactics["friendly"]:
+        yield {"kind": "HOLD"}
+        yield {"kind": "RETREAT"}
+        for target in tactics["hostile"]:
+            yield {"kind": "ATTACK", "target": target["id"]}
+        for y, row in enumerate(observation["grid"][2:-2], start=2):
+            for x, tile in enumerate(row[2:-2], start=2):
+                if tile in ".>^<v":
+                    yield {"kind": "MOVE", "x": x, "y": y}

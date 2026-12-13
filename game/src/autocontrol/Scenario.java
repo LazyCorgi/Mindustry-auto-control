@@ -1,8 +1,10 @@
 package autocontrol;
 
 import arc.Core;
+import arc.math.Mathf;
 import arc.math.geom.Vec2;
 import arc.struct.StringMap;
+import arc.util.Time;
 import arc.util.serialization.Jval;
 import mindustry.content.Blocks;
 import mindustry.content.Items;
@@ -32,10 +34,13 @@ import static mindustry.Vars.*;
 final class Scenario {
     static final int width = 21, height = 16;
     static final int window = 360, goal = 10, minimumWindow = 3;
-    private static final String[] names = {"TransportTiny", "ProductionTiny", "SiliconTiny", "RepairTiny"};
+    private static final String[] names = {"TransportTiny", "ProductionTiny", "SiliconTiny", "RepairTiny", "DefenseTiny", "TacticsTiny", "JointTiny"};
     private final String name;
     private final boolean production, repair;
     private final Block factory;
+    private final DefenseExercise defense;
+    private final TacticalExercise tactics;
+    private final boolean tacticsOnly;
     private final int targetTotal, targetWindow;
     private int faultTick = -1, baselineAtFault, recoveryTick = -1, rebuildTick = -1;
     private int faultX, faultY, faultRotation;
@@ -46,20 +51,24 @@ final class Scenario {
     private final Item target;
     private final int[] deliveries = new int[2 * window + 1];
     private Map map;
-    private Building sink;
+    private Building sink, teamCore;
     private Unit builder;
     private BuildPlan pending;
     private int planStarted, copperStart, leadStart;
     private float elapsed;
     int tick;
-    boolean success, truncated;
+    boolean success, failed, truncated;
     String construction = "IDLE";
     String lastReason = "";
 
     Scenario(String name, int seed) {
         this.name = name;
-        production = !name.equals("TransportTiny");
+        tacticsOnly = name.equals("TacticsTiny");
+        boolean joint = name.equals("JointTiny");
+        tactics = tacticsOnly || joint ? new TacticalExercise(seed, joint) : null;
+        production = !tacticsOnly && !name.equals("TransportTiny");
         repair = name.equals("RepairTiny");
+        defense = joint || name.equals("DefenseTiny") ? new DefenseExercise(seed) : null;
         boolean silicon = repair || name.equals("SiliconTiny");
         factory = silicon ? Blocks.siliconSmelter : production ? Blocks.graphitePress : null;
         targetTotal = silicon ? 18 : goal;
@@ -80,13 +89,17 @@ final class Scenario {
 
     void load() {
         logic.reset();
+        if (headless && (defense != null || tactics != null)) {
+            Time.setInternalTime(0);
+            Mathf.rand.setSeed(seed);
+        }
         state.rules = new Rules();
         state.rules.planet = Planets.serpulo;
         state.rules.env = Planets.serpulo.defaultEnv;
         state.rules.waves = false;
         state.rules.canGameOver = false;
         state.rules.unitCap = 10;
-        copperStart = target == Items.silicon ? 72 : production ? 120 : 18;
+        copperStart = tacticsOnly ? 0 : defense != null ? 132 : target == Items.silicon ? 72 : production ? 120 : 18;
         leadStart = target == Items.silicon ? 28 : production ? 35 : 0;
         state.rules.loadout = ItemStack.list(Items.copper, copperStart, Items.lead, leadStart);
         StringMap tags = new StringMap();
@@ -103,7 +116,9 @@ final class Scenario {
                 int wall = 6 + rocks.nextInt(4);
                 int gap = minY + 1 + rocks.nextInt(maxY - minY - 1);
                 for (int y = minY; y <= maxY; y++) {
-                    if (y != gap && y != gap + 1) tiles.getn(wall, y).setBlock(Blocks.sandWall);
+                    if (y != gap && y != gap + 1 && (!name.equals("JointTiny") || y < 10)) {
+                        tiles.getn(wall, y).setBlock(Blocks.sandWall);
+                    }
                 }
                 // Sparse boulders on either side leave the upper and lower rows open.
                 for (int i = 0; i < 3; i++) {
@@ -111,11 +126,13 @@ final class Scenario {
                     int y = 5 + rocks.nextInt(4);
                     if (Math.abs(x - wall) > 1) tiles.getn(x, y).setBlock(Blocks.sandWall);
                 }
-            } else if ((seed & 1) != 0) {
+            } else if (!tacticsOnly && (seed & 1) != 0) {
                 tiles.getn(4 + Math.floorMod(seed, sinkX - 5), sourceY).setBlock(Blocks.sandWall);
             }
             tiles.getn(17, 13).setBlock(Blocks.coreShard, state.rules.defaultTeam);
+            if (tacticsOnly) return;
             addSource(2, sourceY, production ? Items.coal : Items.copper);
+            if (defense != null) addSource(DefenseExercise.sourceX, DefenseExercise.laneY, Items.graphite);
             if (sandY >= 0) {
                 addSource(2, sandY, Items.sand);
                 tiles.getn(4, 11).setBlock(Blocks.powerSource, state.rules.defaultTeam);
@@ -125,6 +142,8 @@ final class Scenario {
             sink = tiles.getn(sinkX, sinkY).build;
         });
         logic.play();
+        teamCore = state.rules.defaultTeam.core();
+        if (tactics != null) tactics.spawn();
         builder = UnitTypes.mega.spawn(state.rules.defaultTeam, 8 * tilesize, 12 * tilesize);
         // Dedicated builder stays in range of every allowed footprint.
         builder.controller(new UnitController() {
@@ -150,18 +169,24 @@ final class Scenario {
 
     static boolean supports(String name) { return Arrays.asList(names).contains(name); }
     String name() { return name; }
-    String product() { return target.name; }
+    String product() { return tacticsOnly ? "none" : target.name; }
     String phase() {
         if (success) return "TARGET REACHED";
+        if (failed) return tactics != null && tactics.squadLost() ? "SQUAD LOST" : "BREACH";
         if (truncated) return "TIME LIMIT";
         if (faultTick >= 0) return rebuildTick < 0 ? "REPAIRING" : "VERIFYING RECOVERY";
-        return construction;
+        return tacticsOnly ? "SQUAD DEFENSE" : construction;
     }
-    int delivered() { return sink.items.get(target); }
-    Building core() { return state.rules.defaultTeam.core(); }
+    String operationStatus() {
+        String detail = defense == null ? "" : "\n" + defense.status();
+        if (tactics != null) detail += (defense == null ? "\n" : "   |   ") + tactics.status();
+        return detail;
+    }
+    int delivered() { return sink == null ? 0 : sink.items.get(target); }
+    Building core() { return teamCore; }
     int copper() { return core().items.get(Items.copper); }
     int lead() { return core().items.get(Items.lead); }
-    boolean finished() { return success || truncated; }
+    boolean finished() { return success || failed || truncated; }
     boolean isCurrent() { return state.isGame() && state.map == map; }
 
     int recent(int offset) {
@@ -195,7 +220,18 @@ final class Scenario {
             if (tile.block() == Blocks.conveyor && tile.build.rotation == faultRotation) rebuildTick = tick;
         }
         boolean sustained = recent(0) >= targetWindow && recent(window) >= targetWindow;
-        if (!repair) {
+        if (tactics != null) tactics.update();
+        boolean tacticalLoss = tactics != null && (tactics.breached || tactics.squadLost());
+        boolean tacticalWin = tactics == null || tactics.cleared();
+        if (tacticsOnly) {
+            success = !tacticalLoss && tacticalWin;
+            failed = tacticalLoss;
+        } else if (defense != null) {
+            boolean producing = sustained && delivered() >= targetTotal;
+            defense.update(tick, teamCore, producing);
+            failed = defense.breached || tacticalLoss;
+            success = !failed && producing && defense.secured() && tacticalWin;
+        } else if (!repair) {
             success = sustained && delivered() >= targetTotal;
         } else if (faultTick < 0 && sustained && delivered() >= targetTotal) {
             triggerFault();
@@ -204,7 +240,7 @@ final class Scenario {
             recoveryTick = tick;
             success = true;
         }
-        truncated = !success && tick >= deadline;
+        truncated = !success && !failed && tick >= deadline;
     }
 
     private void triggerFault() {
@@ -234,11 +270,16 @@ final class Scenario {
         if (!pending.breaking && tile.build instanceof ConstructBuild && tile.team() == builder.team) tile.remove();
     }
 
+    private boolean workArea(int x, int y) {
+        return x >= minX && x <= maxX && y >= minY && y <= maxY || defense != null && defense.lane(x, y);
+    }
+
     private boolean removable(int x, int y) {
-        if (x < minX || x > maxX || y < minY || y > maxY) return false;
+        if (!workArea(x, y)) return false;
         Tile tile = world.tile(x, y);
         return tile.build != null && tile.build.tile == tile && tile.team() == builder.team &&
-            (tile.block() == Blocks.conveyor || tile.block() == factory) && Build.validBreak(builder.team, x, y);
+            (tile.block() == Blocks.conveyor || tile.block() == factory ||
+                defense != null && tile.block() == Blocks.duo) && Build.validBreak(builder.team, x, y);
     }
 
     private boolean canCancel() {
@@ -250,6 +291,10 @@ final class Scenario {
         if (action == null || !action.isObject()) return "INVALID_ACTION";
         String kind = action.getString("kind", "");
         if (kind.equals("WAIT")) return "WAIT";
+        if (kind.equals("MOVE") || kind.equals("ATTACK") || kind.equals("HOLD") || kind.equals("RETREAT")) {
+            return tactics == null ? "INVALID_ACTION" : tactics.submit(action, kind);
+        }
+        if (tacticsOnly) return "INVALID_ACTION";
         if (kind.equals("CANCEL_PLAN")) {
             if (pending == null) return "NO_PLAN";
             if (!canCancel()) {
@@ -270,6 +315,7 @@ final class Scenario {
         String blockName = action.getString("block", "");
         Block block = switch (blockName) {
             case "conveyor" -> Blocks.conveyor;
+            case "duo" -> defense == null ? null : Blocks.duo;
             case "graphite-press", "silicon-smelter" ->
                 factory != null && factory.name.equals(blockName) ? factory : null;
             default -> null;
@@ -297,7 +343,12 @@ final class Scenario {
     }
 
     private boolean placeable(Block block, int x, int y, int rotation) {
-        if (x < minX || y < minY || x > maxX - block.size + 1 || y > maxY - block.size + 1) return false;
+        if (defense != null && defense.lane(x, y)) {
+            if (block != Blocks.conveyor && (block != Blocks.duo || !defense.turretCell(x, y))) return false;
+        } else if (block == Blocks.duo || x < minX || y < minY || x > maxX - block.size + 1 ||
+                y > maxY - block.size + 1) {
+            return false;
+        }
         for (int dy = 0; dy < block.size; dy++) {
             for (int dx = 0; dx < block.size; dx++) {
                 if (world.tile(x + dx, y + dy).block() != Blocks.air) return false;
@@ -314,9 +365,10 @@ final class Scenario {
         if (tile.block() == Blocks.air) return '.';
         if (tile.block() == Blocks.coreShard) return 'C';
         if (tile.block() == Blocks.itemSource) return 'S';
-        if (tile.build == sink) return 'D';
+        if (sink != null && tile.build == sink) return 'D';
         if (tile.block() == factory) return 'P';
         if (tile.block() == Blocks.powerSource) return 'E';
+        if (tile.block() == Blocks.duo) return 'T';
         if (tile.block() == Blocks.conveyor) return ">^<v".charAt(tile.build.rotation);
         if (tile.build instanceof ConstructBuild) return '+';
         return '#';
@@ -329,6 +381,8 @@ final class Scenario {
         result.add("product", product());
         result.put("tick", tick);
         result.put("deadline", deadline);
+        result.put("success", success);
+        result.put("terminal_reason", failed ? (tactics != null && tactics.squadLost() ? "squad-lost" : "breach") : success ? "goal" : truncated ? "time-limit" : "");
         result.put("goal", targetTotal);
         result.put("minimum_window", targetWindow);
         result.put("fault_tick", faultTick);
@@ -336,7 +390,7 @@ final class Scenario {
         result.put("rebuild_tick", rebuildTick);
         result.put("post_fault_delivered", faultTick < 0 ? 0 : delivered() - baselineAtFault);
         Jval sources = Jval.newArray();
-        sources.add(Jval.newObject().put("x", 2).put("y", sourceY)
+        if (!tacticsOnly) sources.add(Jval.newObject().put("x", 2).put("y", sourceY)
             .put("item", production ? Items.coal.name : Items.copper.name));
         if (sandY >= 0) sources.add(Jval.newObject().put("x", 2).put("y", sandY).put("item", Items.sand.name));
         result.put("sources", sources);
@@ -388,6 +442,19 @@ final class Scenario {
         result.add("mask", mask);
         result.add("remove", removals);
         result.add("machines", machines);
+        if (defense != null) {
+            Jval defenseState = defense.snapshot(teamCore);
+            var turrets = Jval.newArray();
+            if (!finished() && pending == null && affordable(Blocks.duo)) {
+                for (int x = DefenseExercise.firstTurret; x <= DefenseExercise.lastTurret; x++) {
+                    if (placeable(Blocks.duo, x, DefenseExercise.laneY, 0)) {
+                        turrets.add(Jval.newObject().put("x", x).put("y", DefenseExercise.laneY));
+                    }
+                }
+            }
+            result.put("defense", defenseState.put("place_turret", turrets));
+        }
+        if (tactics != null) result.put("tactics", tactics.snapshot());
         return result;
     }
 }

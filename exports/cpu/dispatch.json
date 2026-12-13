@@ -1,0 +1,30 @@
+{
+  "schema": "dispatch-values-v1",
+  "game": "160.8",
+  "training_seed": 17,
+  "training_maps": 64,
+  "train_seeds": [
+    6000,
+    6512
+  ],
+  "values": {
+    "near": [
+      -1.0,
+      4.637232142857142
+    ],
+    "later": [
+      4.64009259259259,
+      4.625092592592591
+    ]
+  },
+  "counts": {
+    "near": [
+      28,
+      28
+    ],
+    "later": [
+      36,
+      36
+    ]
+  }
+}

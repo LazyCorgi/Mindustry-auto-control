@@ -8,25 +8,36 @@ import subprocess
 import tempfile
 
 from .env import SCENARIOS, Environment, FileTransport, ROOT, WAIT, java
-from .planner import Planner
-from .run import episode
+from .run import episode, policy_for
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--scenario", default="ProductionTiny", choices=SCENARIOS)
-    parser.add_argument("--model", help="Load the trained model for the selected curriculum")
+    models = parser.add_mutually_exclusive_group()
+    models.add_argument("--model", help="Load the trained model for the selected curriculum")
+    models.add_argument("--profile", help="Directory containing the CPU policy bundle")
     args = parser.parse_args()
-    make_policy = lambda obs: Planner(obs).choose
+    make_policy = policy_for("planner", args.seed)
+    if args.profile:
+        from .deploy import CpuProfile
+        make_policy = CpuProfile(args.profile).choose_for
     if args.model:
         if args.scenario == "TransportTiny":
             from .learn import load_policy
         elif args.scenario in ("SiliconTiny", "RepairTiny"):
             from .construction import load_policy
+        elif args.scenario in ("DefenseTiny", "JointTiny"):
+            from .dispatch import load_policy
         else:
-            parser.error("--model requires TransportTiny, SiliconTiny or RepairTiny")
-        make_policy = load_policy(args.model)
+            parser.error("--model requires TransportTiny, SiliconTiny, RepairTiny, DefenseTiny or JointTiny")
+        model_policy = load_policy(args.model)
+        if args.scenario == "JointTiny":
+            from .tactics import joint_policy
+            make_policy = lambda obs: joint_policy(obs, model_policy)
+        else:
+            make_policy = model_policy
 
     runtime = ROOT / "runtime"
     runtime.mkdir(exist_ok=True)

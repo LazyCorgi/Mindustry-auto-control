@@ -28,6 +28,8 @@ final class Protocol {
                     return response(request)
                         .put("game", Version.build + "." + Version.revision)
                         .put("mode", realtime ? "realtime" : "fixed")
+                        .put("observation_schema", "tiny-v2")
+                        .put("action_schema", "tile-squad-v2")
                         .put("window", Scenario.window)
                         .put("goal", Scenario.goal)
                         .put("minimum_window", Scenario.minimumWindow);
@@ -70,14 +72,14 @@ final class Protocol {
         int actual = scenario.tick - start;
         int spent = beforeSpent - scenario.copper() - scenario.lead();
         double reward = (scenario.delivered() - beforeDelivered) * 0.2
-            + (scenario.success ? 5 : 0) - actual / 3600.0 - spent * 0.005
+            + (scenario.success ? 5 : scenario.failed ? -5 : 0) - actual / 3600.0 - spent * 0.005
             - (result.equals("ACCEPTED") || result.equals("WAIT") ? 0 : 0.1);
         Jval frame = response(active)
             .put("start_tick", start)
             .put("end_tick", scenario.tick)
             .put("actual_ticks", actual)
             .put("action_result", result)
-            .put("terminated", scenario.success)
+            .put("terminated", scenario.success || scenario.failed)
             .put("truncated", scenario.truncated)
             .put("reward", reward)
             .put("observation", scenario.snapshot());

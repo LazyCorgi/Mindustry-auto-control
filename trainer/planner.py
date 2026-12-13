@@ -58,7 +58,8 @@ def construction_candidates(observation):
         for x, value in enumerate(row)
         if value != "0"
     }
-    belts = {cell: bits for cell, bits in masks.items() if bits & 15}
+    defense_y = observation.get("defense", {}).get("source", {}).get("y")
+    belts = {cell: bits for cell, bits in masks.items() if bits & 15 and cell[1] != defense_y}
     if "factory" not in observation:
         route = shortest_route(sources[0], sink, belts)
         if route is not None:
@@ -133,4 +134,6 @@ class Planner:
     @staticmethod
     def is_available(observation, action):
         x, y = action["x"], action["y"]
+        if action["block"] == "duo":
+            return {"x": x, "y": y} in observation["defense"]["place_turret"]
         return int(observation["mask"][y][x], 32) & action_mask(action)
