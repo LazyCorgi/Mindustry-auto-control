@@ -1,0 +1,11 @@
+{
+  "name": "autocontrol",
+  "displayName": "Mindustry Auto Control",
+  "author": "Auto Control project",
+  "description": "Local acceptance runner for the construction agent.",
+  "version": "0.1.0",
+  "minGameVersion": "160.8",
+  "main": "autocontrol.DesktopBridge",
+  "java": true,
+  "hidden": true
+}
