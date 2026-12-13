@@ -209,6 +209,21 @@ final class Campaign {
         return TechTree.all.find(n -> (n.planet == null || n.planet == Planets.serpulo) && n.content.name.equals(name));
     }
 
+    Jval unlockTechnology() {
+        Jval unlocked = Jval.newArray();
+        TechNode root = Planets.serpulo.techTree;
+        for (TechNode n : TechTree.all) {
+            if (n != root && n.rootNode != root) continue;
+            var technology = n.content;
+            if (!(technology instanceof Block || technology instanceof Item ||
+                    technology instanceof Liquid || technology instanceof UnitType) || technology.unlockedHost()) continue;
+            technology.quietUnlock();
+            unlocked.add(technology.name);
+        }
+        Core.settings.manualSave();
+        return unlocked;
+    }
+
     private void advanceResearch() {
         boolean changed;
         do {

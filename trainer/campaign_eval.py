@@ -23,7 +23,7 @@ CANDIDATES = {
 }
 
 
-def replicate(source, sector, name, seed, ticks):
+def replicate(source, sector, name, seed, ticks, all_tech=False):
     with tempfile.TemporaryDirectory(prefix="serpulo-eval-") as folder:
         root = Path(folder)
         data = root / "config"
@@ -32,7 +32,7 @@ def replicate(source, sector, name, seed, ticks):
             if settings.is_file():
                 shutil.copy2(settings, data)
         with LocalWorker(root, campaign=True, campaign_seed=seed) as worker:
-            client = CampaignClient(worker)
+            client = CampaignClient(worker, all_tech=all_tech)
             opened = client.request("open", sector=sector)
             initial = opened["observation"]
             if initial["captured"]:
@@ -40,7 +40,7 @@ def replicate(source, sector, name, seed, ticks):
             final, _ = run_sector(client, opened, ticks, lambda *_: None, defense=CANDIDATES[name])
     native_file = source / "saves" / f"sector-serpulo-{initial['id']}.msav"
     return {
-        "profile": source.parent.name, "scenario": sector, "variant": name, "seed": seed,
+        "profile": source.parent.name, "scenario": sector, "variant": name, "seed": seed, "all_tech": all_tech,
         "save_sha256": hashlib.sha256(native_file.read_bytes()).hexdigest(),
         "initial_tick": initial["tick"],
         **{key: final[key] for key in ("captured", "lost", "wave", "win_wave", "tick", "core", "built", "skipped", "service")},
@@ -96,6 +96,7 @@ def main():
     parser.add_argument("--seeds", type=int, default=3, help="Independent random streams per scenario and variant")
     parser.add_argument("--ticks", type=int, default=310000)
     parser.add_argument("--output", type=Path, default=Path("runs/campaign-defense.json"))
+    parser.add_argument("--all-tech", action="store_true", help="Unlock Serpulo technology in each cloned profile")
     args = parser.parse_args()
     if not 1 <= args.workers <= 12 or not 1 <= args.seeds <= 16:
         parser.error("workers must be in 1–12 and seeds in 1–16")
@@ -103,7 +104,7 @@ def main():
 
     def evaluate(pool, split, stages, names, seeds):
         groups = defaultdict(list)
-        pending = [pool.submit(replicate, source, sector, name, seed, args.ticks)
+        pending = [pool.submit(replicate, source, sector, name, seed, args.ticks, args.all_tech)
                    for name in names for sector, source in stages for seed in seeds]
         for future in pending:
             row = future.result()
@@ -118,7 +119,7 @@ def main():
         validation = evaluate(pool, "validation", args.validate, tuple(dict.fromkeys(("baseline", winner, "feedback"))),
                               range(101, 101 + args.seeds))
 
-    model = {"variant": winner, "parameters": asdict(CANDIDATES[winner]), "train": scores,
+    model = {"variant": winner, "all_tech": args.all_tech, "parameters": asdict(CANDIDATES[winner]), "train": scores,
              "validation": {name: report(rows) for name, rows in validation.items()}}
     args.output.write_text(json.dumps(model, indent=2) + "\n")
     print(json.dumps(model), flush=True)

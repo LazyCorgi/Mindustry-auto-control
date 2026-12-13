@@ -19,6 +19,7 @@ def main():
     parser.add_argument("--sector", required=True)
     parser.add_argument("--ticks", type=int, default=300_000)
     parser.add_argument("--defense-model", type=Path, help="Service-aware parameters selected by campaign_eval")
+    parser.add_argument("--all-tech", action="store_true", help="Unlock Serpulo technology in this profile")
     parser.add_argument("--launch-copper", default=LAUNCH_SUPPLIES["copper"], type=int)
     parser.add_argument("--launch-lead", default=LAUNCH_SUPPLIES["lead"], type=int)
     parser.add_argument("--launch-graphite", default=0, type=int)
@@ -60,7 +61,9 @@ def run(data, args):
             print(json.dumps(row), flush=True)
 
     try:
-        client = CampaignClient(FileTransport(directory, process))
+        client = CampaignClient(FileTransport(directory, process), all_tech=args.all_tech)
+        if args.all_tech:
+            print(json.dumps({"unlocked_technology": client.unlocked_tech}), flush=True)
         client.request("open", sector=args.origin)
         supplies = {"copper": args.launch_copper, "lead": args.launch_lead, "graphite": args.launch_graphite}
         opened = client.request("open", sector=args.sector, supplies=supplies)

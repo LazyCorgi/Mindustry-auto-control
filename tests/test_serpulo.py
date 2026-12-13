@@ -9,6 +9,27 @@ from trainer.env import LocalWorker
 
 
 class SerpuloCampaign(unittest.TestCase):
+    def test_all_tech_unlocks_serpulo_equipment_without_unlocking_sectors(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with LocalWorker(directory, campaign=True) as worker:
+                client = CampaignClient(worker, all_tech=True)
+                self.assertIn("salvo", client.unlocked_tech)
+                self.assertIn("dagger", client.unlocked_tech)
+                self.assertNotIn("frozenForest", client.unlocked_tech)
+                self.assertNotIn("breach", client.unlocked_tech)
+                self.assertEqual(client.request("unlock_tech")["unlocked"], [])
+                with self.assertRaisesRegex(RuntimeError, "sector-locked"):
+                    client.request("open", sector="frozenForest")
+                opened = client.request("open", sector="groundZero")
+                self.assertTrue(opened["catalog"]["blocks"]["salvo"]["unlocked"])
+                self.assertEqual(opened["observation"]["stock"]["copper"], 0)
+                self.assertFalse(opened["observation"]["captured"])
+                client.request("save")
+
+            with LocalWorker(directory, campaign=True) as worker:
+                restored = CampaignClient(worker).request("open", sector="groundZero")
+                self.assertTrue(restored["catalog"]["blocks"]["salvo"]["unlocked"])
+
     def test_opening_mines_and_transports_real_ore(self):
         with tempfile.TemporaryDirectory() as directory:
             with LocalWorker(directory, campaign=True) as worker:

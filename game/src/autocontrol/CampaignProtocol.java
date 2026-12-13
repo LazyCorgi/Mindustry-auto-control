@@ -37,6 +37,8 @@ final class CampaignProtocol {
                 case "describe":
                     return answer.put("game", Version.build + "." + Version.revision)
                         .put("schema", "serpulo-v1").put("sectors", campaign.sectors());
+                case "unlock_tech":
+                    return answer.put("unlocked", campaign.unlockTechnology());
                 case "open":
                     String result = campaign.open(frame.getString("sector", ""), frame.get("supplies"));
                     if (!result.isEmpty() && !result.equals("already-open")) return error(frame, result);

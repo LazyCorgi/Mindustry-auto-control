@@ -15,12 +15,13 @@ from .planner import adjacent
 
 
 class CampaignClient:
-    def __init__(self, worker):
+    def __init__(self, worker, all_tech=False):
         self.worker = worker
         self.request_id = 0
         version = self.request("describe")
         if version["game"] != GAME_VERSION or version["schema"] != "serpulo-v1":
             raise RuntimeError("Incompatible Mindustry campaign worker")
+        self.unlocked_tech = self.request("unlock_tech")["unlocked"] if all_tech else []
 
     def request(self, op, **fields):
         self.request_id += 1
@@ -1045,6 +1046,7 @@ def main():
     parser.add_argument("--launch-lead", type=int, default=LAUNCH_SUPPLIES["lead"])
     parser.add_argument("--launch-graphite", type=int, default=0)
     parser.add_argument("--defense-model", type=Path, help="Defense parameters selected by trainer.campaign_eval")
+    parser.add_argument("--all-tech", action="store_true", help="Unlock Serpulo technology in this profile")
     parser.add_argument("--seed", type=int, help="Seed the game's native random stream in headless mode")
     args = parser.parse_args()
     args.profile.mkdir(parents=True, exist_ok=True)
@@ -1063,7 +1065,9 @@ def run(args, start):
         "copper": args.launch_copper, "lead": args.launch_lead, "graphite": args.launch_graphite,
     }.items() if amount > 0}
     with LocalWorker(args.profile.resolve(), campaign=True, campaign_seed=args.seed) as worker, (args.profile / "trace.jsonl").open("a") as log:
-        client = CampaignClient(worker)
+        client = CampaignClient(worker, all_tech=args.all_tech)
+        if args.all_tech:
+            print(json.dumps({"unlocked_technology": client.unlocked_tech}), flush=True)
         opened = client.request("open", sector=args.sector)
         last = None
 
