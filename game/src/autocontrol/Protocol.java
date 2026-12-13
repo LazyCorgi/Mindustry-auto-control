@@ -33,7 +33,7 @@ final class Protocol {
                         .put("minimum_window", Scenario.minimumWindow);
                 case "reset":
                     String name = request.getString("scenario", "");
-                    if (!name.equals("ProductionTiny") && !name.equals("TransportTiny")) {
+                    if (!Scenario.supports(name)) {
                         return error(request, "unknown-scenario");
                     }
                     int seed = request.getInt("seed", 0);

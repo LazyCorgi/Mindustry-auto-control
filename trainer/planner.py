@@ -1,6 +1,7 @@
 """Search production sites and disjoint input/output routes from the observed map."""
 
 from collections import deque
+from itertools import permutations
 
 from .env import WAIT, place
 
@@ -46,53 +47,90 @@ def shortest_route(origins, destinations, masks, blocked=()):
     return None
 
 
-def construction_plan(observation):
+def construction_candidates(observation):
+    """Enumerate feasible placement sequences from the current work area."""
     grid = observation["grid"]
-    source, sink = cells(grid, "S"), cells(grid, "D")
+    sources = [{(source["x"], source["y"])} for source in observation["sources"]]
+    sink = cells(grid, "D")
     masks = {
         (x, y): int(value, 32)
         for y, row in enumerate(observation["mask"])
         for x, value in enumerate(row)
         if value != "0"
     }
-    if observation["product"] == "copper":
-        route = shortest_route(source, sink, masks)
-        return None if route is None else [place(*cell) for cell in route]
+    belts = {cell: bits for cell, bits in masks.items() if bits & 15}
+    if "factory" not in observation:
+        route = shortest_route(sources[0], sink, belts)
+        if route is not None:
+            yield [place(*cell) for cell in route]
+        return
 
-    best = None
+    factory = observation["factory"]
+    inlets = {(x + 1, y) for source in sources for x, y in source}
+    budget = observation["copper"] - factory["cost"].get("copper", 0)
     for (x, y), mask in masks.items():
         if not mask & 16:
             continue
-        press = {(x, y), (x + 1, y), (x, y + 1), (x + 1, y + 1)}
-        for reverse in (False, True):
-            first = (press, sink) if reverse else (source, press)
-            second = (source, press) if reverse else (press, sink)
-            route = shortest_route(*first, masks, blocked=press)
-            if route is None:
-                continue
-            occupied = press | {(bx, by) for bx, by, _ in route}
-            other = shortest_route(*second, masks, blocked=occupied)
-            if other is None:
-                continue
-            inputs, outputs = (other, route) if reverse else (route, other)
-            if len(inputs) + len(outputs) > observation["copper"] - 75:
-                continue
-            actions = [place(x, y, 0, "graphite-press")]
-            actions.extend(place(*cell) for cell in reversed(outputs))
-            actions.extend(place(*cell) for cell in reversed(inputs))
-            if best is None or len(actions) < len(best):
-                best = actions
-    return best
+        footprint = {(x, y), (x + 1, y), (x, y + 1), (x + 1, y + 1)}
+        connections = [(source, footprint) for source in sources] + [(footprint, sink)]
+        best = None
+        for order in permutations(range(len(connections))):
+            occupied = footprint.copy()
+            routes = [None] * len(connections)
+            for index in order:
+                origins, destinations = connections[index]
+                unavailable = inlets - {(ox + 1, oy) for ox, oy in sources[index]} if index < len(sources) else inlets
+                route = shortest_route(origins, destinations, belts, blocked=occupied | unavailable)
+                if route is None:
+                    break
+                routes[index] = route
+                occupied.update((bx, by) for bx, by, _ in route)
+            else:
+                count = sum(map(len, routes))
+                if count <= budget and (best is None or count < best[0]):
+                    best = count, routes
+        if best is None:
+            continue
+        actions = [place(x, y, 0, factory["block"])]
+        for route in reversed(best[1]):
+            actions.extend(place(*cell) for cell in reversed(route))
+        yield actions
+
+
+def construction_plan(observation):
+    return min(construction_candidates(observation), key=len, default=None)
+
+
+def action_mask(action):
+    return 1 << (action["rotation"] if action["block"] == "conveyor" else 4)
 
 
 class Planner:
-    def __init__(self, observation):
-        plan = construction_plan(observation)
+    def __init__(self, observation, plan=None, repair=True):
+        if plan is None:
+            plan = construction_plan(observation)
         if plan is None:
             raise RuntimeError("No production or transport layout found for this map")
-        self.actions = iter(plan)
+        self.plan = plan
+        self.next_index = 0
+        self.repair = repair
 
     def choose(self, observation):
         if observation["busy"]:
             return WAIT
-        return next(self.actions, WAIT)
+        if self.next_index < len(self.plan):
+            action = self.plan[self.next_index]
+            if self.is_available(observation, action):
+                self.next_index += 1
+                return action
+            return WAIT
+        if self.repair:
+            for action in self.plan:
+                if self.is_available(observation, action):
+                    return action
+        return WAIT
+
+    @staticmethod
+    def is_available(observation, action):
+        x, y = action["x"], action["y"]
+        return int(observation["mask"][y][x], 32) & action_mask(action)

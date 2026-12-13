@@ -12,6 +12,7 @@ from typing import Protocol
 ROOT = Path(__file__).resolve().parents[1]
 WAIT = {"kind": "WAIT"}
 GAME_VERSION = "160.8"
+SCENARIOS = ("TransportTiny", "ProductionTiny", "SiliconTiny", "RepairTiny")
 
 
 def java() -> str:
@@ -165,4 +166,8 @@ def legal_actions(observation):
                 if mask & (1 << rotation):
                     yield place(x, y, rotation)
             if mask & 16:
-                yield place(x, y, 0, "graphite-press")
+                yield place(x, y, 0, observation["factory"]["block"])
+    for tile in observation.get("remove", ()):
+        yield {"kind": "REMOVE", **tile}
+    if observation["cancel"]:
+        yield {"kind": "CANCEL_PLAN"}

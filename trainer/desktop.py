@@ -7,7 +7,7 @@ import shutil
 import subprocess
 import tempfile
 
-from .env import Environment, FileTransport, ROOT, WAIT, java
+from .env import SCENARIOS, Environment, FileTransport, ROOT, WAIT, java
 from .planner import Planner
 from .run import episode
 
@@ -15,14 +15,17 @@ from .run import episode
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--scenario", default="ProductionTiny", choices=["ProductionTiny", "TransportTiny"])
-    parser.add_argument("--model", help="Use a trained Q policy for TransportTiny")
+    parser.add_argument("--scenario", default="ProductionTiny", choices=SCENARIOS)
+    parser.add_argument("--model", help="Load the trained model for the selected curriculum")
     args = parser.parse_args()
-    if args.model and args.scenario != "TransportTiny":
-        parser.error("--model requires --scenario TransportTiny")
     make_policy = lambda obs: Planner(obs).choose
     if args.model:
-        from .learn import load_policy
+        if args.scenario == "TransportTiny":
+            from .learn import load_policy
+        elif args.scenario in ("SiliconTiny", "RepairTiny"):
+            from .construction import load_policy
+        else:
+            parser.error("--model requires TransportTiny, SiliconTiny or RepairTiny")
         make_policy = load_policy(args.model)
 
     runtime = ROOT / "runtime"
@@ -44,8 +47,7 @@ def main():
 
     def report(action, obs, info):
         if action != WAIT:
-            print(f"tick {obs['tick']}: {action['block']} ({action['x']}, {action['y']}) "
-                  f"rotation {action['rotation']} {info['action_result']}", flush=True)
+            print(f"tick {obs['tick']}: {action} {info['action_result']}", flush=True)
 
     env = Environment(FileTransport(ipc, process), ticks=24)
     result = episode(env, args.scenario, args.seed, make_policy, report)

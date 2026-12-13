@@ -21,7 +21,9 @@ import mindustry.world.Build;
 import mindustry.world.Tile;
 import mindustry.world.blocks.ConstructBlock.ConstructBuild;
 import mindustry.world.blocks.sandbox.ItemSource.ItemSourceBuild;
+import mindustry.world.blocks.power.PowerNode;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Random;
 
@@ -30,7 +32,14 @@ import static mindustry.Vars.*;
 final class Scenario {
     static final int width = 21, height = 16;
     static final int window = 360, goal = 10, minimumWindow = 3;
-    private final boolean production;
+    private static final String[] names = {"TransportTiny", "ProductionTiny", "SiliconTiny", "RepairTiny"};
+    private final String name;
+    private final boolean production, repair;
+    private final Block factory;
+    private final int targetTotal, targetWindow;
+    private int faultTick = -1, baselineAtFault, recoveryTick = -1, rebuildTick = -1;
+    private int faultX, faultY, faultRotation;
+    private final int sandY;
     private final int seed, sourceY, sinkX, sinkY;
     private final int minX = 3, minY, maxX, maxY;
     private final int deadline;
@@ -48,17 +57,25 @@ final class Scenario {
     String lastReason = "";
 
     Scenario(String name, int seed) {
-        production = name.equals("ProductionTiny");
+        this.name = name;
+        production = !name.equals("TransportTiny");
+        repair = name.equals("RepairTiny");
+        boolean silicon = repair || name.equals("SiliconTiny");
+        factory = silicon ? Blocks.siliconSmelter : production ? Blocks.graphitePress : null;
+        targetTotal = silicon ? 18 : goal;
+        targetWindow = silicon ? 6 : minimumWindow;
         this.seed = seed;
         Random random = new Random(seed * 0x9E3779B97F4A7C15L);
-        sourceY = (production ? 5 : 6) + random.nextInt(production ? 4 : 3);
+        int firstY = (production ? 5 : 6) + random.nextInt(production ? 4 : 3);
+        sourceY = silicon ? 4 + firstY % 2 : firstY;
+        sandY = silicon ? 8 + random.nextInt(2) : -1;
         sinkX = production ? 14 : 6 + random.nextInt(3);
         sinkY = production ? 5 + random.nextInt(5) : sourceY + random.nextInt(3) - 1;
         minY = production ? 3 : sourceY - 1;
         maxX = sinkX - 1;
         maxY = production ? 10 : sourceY + 2;
-        deadline = production ? 3600 : 1500;
-        target = production ? Items.graphite : Items.copper;
+        deadline = repair ? 4800 : production ? 3600 : 1500;
+        target = silicon ? Items.silicon : production ? Items.graphite : Items.copper;
     }
 
     void load() {
@@ -69,8 +86,8 @@ final class Scenario {
         state.rules.waves = false;
         state.rules.canGameOver = false;
         state.rules.unitCap = 10;
-        copperStart = production ? 120 : 18;
-        leadStart = production ? 35 : 0;
+        copperStart = target == Items.silicon ? 72 : production ? 120 : 18;
+        leadStart = target == Items.silicon ? 28 : production ? 35 : 0;
         state.rules.loadout = ItemStack.list(Items.copper, copperStart, Items.lead, leadStart);
         StringMap tags = new StringMap();
         tags.put("name", "Auto Control / " + name());
@@ -98,8 +115,12 @@ final class Scenario {
                 tiles.getn(4 + Math.floorMod(seed, sinkX - 5), sourceY).setBlock(Blocks.sandWall);
             }
             tiles.getn(17, 13).setBlock(Blocks.coreShard, state.rules.defaultTeam);
-            tiles.getn(2, sourceY).setBlock(Blocks.itemSource, state.rules.defaultTeam);
-            ((ItemSourceBuild) tiles.getn(2, sourceY).build).outputItem = production ? Items.coal : Items.copper;
+            addSource(2, sourceY, production ? Items.coal : Items.copper);
+            if (sandY >= 0) {
+                addSource(2, sandY, Items.sand);
+                tiles.getn(4, 11).setBlock(Blocks.powerSource, state.rules.defaultTeam);
+                tiles.getn(11, 11).setBlock(Blocks.powerSource, state.rules.defaultTeam);
+            }
             tiles.getn(sinkX, sinkY).setBlock(Blocks.container, state.rules.defaultTeam);
             sink = tiles.getn(sinkX, sinkY).build;
         });
@@ -121,8 +142,21 @@ final class Scenario {
         }
     }
 
-    String name() { return production ? "ProductionTiny" : "TransportTiny"; }
+    private void addSource(int x, int y, Item item) {
+        Tile tile = world.tile(x, y);
+        tile.setBlock(Blocks.itemSource, state.rules.defaultTeam);
+        ((ItemSourceBuild) tile.build).outputItem = item;
+    }
+
+    static boolean supports(String name) { return Arrays.asList(names).contains(name); }
+    String name() { return name; }
     String product() { return target.name; }
+    String phase() {
+        if (success) return "TARGET REACHED";
+        if (truncated) return "TIME LIMIT";
+        if (faultTick >= 0) return rebuildTick < 0 ? "REPAIRING" : "VERIFYING RECOVERY";
+        return construction;
+    }
     int delivered() { return sink.items.get(target); }
     Building core() { return state.rules.defaultTeam.core(); }
     int copper() { return core().items.get(Items.copper); }
@@ -144,43 +178,113 @@ final class Scenario {
 
         if (pending != null) {
             Tile tile = world.tile(pending.x, pending.y);
-            if (tile.block() == pending.block && tile.build != null &&
+            if (pending.breaking ? tile.block() == Blocks.air :
+                    tile.block() == pending.block && tile.build != null &&
                     (!pending.block.rotate || tile.build.rotation == pending.rotation)) {
                 construction = "SUCCEEDED";
                 pending = null;
             } else if (builder.plans().isEmpty() || tick - planStarted > 600) {
-                builder.clearBuilding();
-                // Release the unfinished footprint on timeout. Already spent items stay spent.
-                if (tile.build instanceof ConstructBuild && tile.team() == builder.team) tile.remove();
+                clearPlan();
                 construction = "FAILED";
                 lastReason = "construction-interrupted";
                 pending = null;
             }
         }
-        success = delivered() >= goal && recent(0) >= minimumWindow && recent(window) >= minimumWindow;
+        if (faultTick >= 0 && rebuildTick < 0) {
+            Tile tile = world.tile(faultX, faultY);
+            if (tile.block() == Blocks.conveyor && tile.build.rotation == faultRotation) rebuildTick = tick;
+        }
+        boolean sustained = recent(0) >= targetWindow && recent(window) >= targetWindow;
+        if (!repair) {
+            success = sustained && delivered() >= targetTotal;
+        } else if (faultTick < 0 && sustained && delivered() >= targetTotal) {
+            triggerFault();
+        } else if (rebuildTick >= 0 && tick - rebuildTick >= 2 * window && sustained &&
+                delivered() - baselineAtFault >= targetTotal) {
+            recoveryTick = tick;
+            success = true;
+        }
         truncated = !success && tick >= deadline;
+    }
+
+    private void triggerFault() {
+        var activeBelts = new ArrayList<Building>();
+        for (int y = minY; y <= maxY; y++) {
+            for (int x = minX; x <= maxX; x++) {
+                Tile tile = world.tile(x, y);
+                if (tile.block() == Blocks.conveyor && tile.build.items.total() > 0) {
+                    activeBelts.add(tile.build);
+                }
+            }
+        }
+        if (activeBelts.isEmpty()) return;
+        faultTick = tick;
+        baselineAtFault = delivered();
+        Building lost = activeBelts.get(new Random(seed ^ 51371L).nextInt(activeBelts.size()));
+        faultX = lost.tileX();
+        faultY = lost.tileY();
+        faultRotation = lost.rotation;
+        lost.kill();
+    }
+
+    private void clearPlan() {
+        Tile tile = world.tile(pending.x, pending.y);
+        builder.clearBuilding();
+        // Clear aborted scaffolding; the engine's already spent materials stay spent.
+        if (!pending.breaking && tile.build instanceof ConstructBuild && tile.team() == builder.team) tile.remove();
+    }
+
+    private boolean removable(int x, int y) {
+        if (x < minX || x > maxX || y < minY || y > maxY) return false;
+        Tile tile = world.tile(x, y);
+        return tile.build != null && tile.build.tile == tile && tile.team() == builder.team &&
+            (tile.block() == Blocks.conveyor || tile.block() == factory) && Build.validBreak(builder.team, x, y);
+    }
+
+    private boolean canCancel() {
+        return pending != null && (!pending.breaking ||
+            !(world.tile(pending.x, pending.y).build instanceof ConstructBuild));
     }
 
     String submit(Jval action) {
         if (action == null || !action.isObject()) return "INVALID_ACTION";
         String kind = action.getString("kind", "");
         if (kind.equals("WAIT")) return "WAIT";
-        if (!kind.equals("PLACE")) return "INVALID_ACTION";
+        if (kind.equals("CANCEL_PLAN")) {
+            if (pending == null) return "NO_PLAN";
+            if (!canCancel()) {
+                return "REMOVAL_ALREADY_STARTED";
+            }
+            clearPlan();
+            pending = null;
+            construction = "CANCELLED";
+            return "ACCEPTED";
+        }
+        if (!kind.equals("PLACE") && !kind.equals("REMOVE")) return "INVALID_ACTION";
         if (pending != null) return "BUSY";
+        int x = action.getInt("x", -1), y = action.getInt("y", -1);
+        if (kind.equals("REMOVE")) {
+            if (!removable(x, y)) return "INVALID_REMOVAL";
+            return enqueue(new BuildPlan(x, y));
+        }
         String blockName = action.getString("block", "");
         Block block = switch (blockName) {
             case "conveyor" -> Blocks.conveyor;
-            case "graphite-press" -> production ? Blocks.graphitePress : null;
+            case "graphite-press", "silicon-smelter" ->
+                factory != null && factory.name.equals(blockName) ? factory : null;
             default -> null;
         };
-        int x = action.getInt("x", -1), y = action.getInt("y", -1);
         int rotation = action.getInt("rotation", -1);
         if (block == null || rotation < 0 || rotation > 3 || (!block.rotate && rotation != 0)) {
             return "INVALID_BLOCK_OR_ROTATION";
         }
         if (!affordable(block)) return "INSUFFICIENT_RESOURCES";
         if (!placeable(block, x, y, rotation)) return "INVALID_PLACEMENT";
-        pending = new BuildPlan(x, y, rotation, block);
+        return enqueue(new BuildPlan(x, y, rotation, block));
+    }
+
+    private String enqueue(BuildPlan plan) {
+        pending = plan;
         planStarted = tick;
         construction = "IN_PROGRESS";
         lastReason = "";
@@ -199,7 +303,11 @@ final class Scenario {
                 if (world.tile(x + dx, y + dy).block() != Blocks.air) return false;
             }
         }
-        return Build.validPlace(block, builder.team, x, y, rotation);
+        if (!Build.validPlace(block, builder.team, x, y, rotation)) return false;
+        if (block != Blocks.siliconSmelter) return true;
+        boolean[] powered = {false};
+        PowerNode.getNodeLinks(world.tile(x, y), block, builder.team, other -> powered[0] = true);
+        return powered[0];
     }
 
     private char symbol(Tile tile) {
@@ -207,7 +315,8 @@ final class Scenario {
         if (tile.block() == Blocks.coreShard) return 'C';
         if (tile.block() == Blocks.itemSource) return 'S';
         if (tile.build == sink) return 'D';
-        if (tile.block() == Blocks.graphitePress) return 'P';
+        if (tile.block() == factory) return 'P';
+        if (tile.block() == Blocks.powerSource) return 'E';
         if (tile.block() == Blocks.conveyor) return ">^<v".charAt(tile.build.rotation);
         if (tile.build instanceof ConstructBuild) return '+';
         return '#';
@@ -220,6 +329,22 @@ final class Scenario {
         result.add("product", product());
         result.put("tick", tick);
         result.put("deadline", deadline);
+        result.put("goal", targetTotal);
+        result.put("minimum_window", targetWindow);
+        result.put("fault_tick", faultTick);
+        result.put("recovery_tick", recoveryTick);
+        result.put("rebuild_tick", rebuildTick);
+        result.put("post_fault_delivered", faultTick < 0 ? 0 : delivered() - baselineAtFault);
+        Jval sources = Jval.newArray();
+        sources.add(Jval.newObject().put("x", 2).put("y", sourceY)
+            .put("item", production ? Items.coal.name : Items.copper.name));
+        if (sandY >= 0) sources.add(Jval.newObject().put("x", 2).put("y", sandY).put("item", Items.sand.name));
+        result.put("sources", sources);
+        if (factory != null) {
+            Jval cost = Jval.newObject();
+            for (ItemStack item : factory.requirements) cost.put(item.item.name, item.amount);
+            result.put("factory", Jval.newObject().put("block", factory.name).put("cost", cost));
+        }
         result.put("delivered", delivered());
         result.put("recent", recent(0));
         result.put("previous_window", recent(window));
@@ -229,20 +354,31 @@ final class Scenario {
         result.add("construction", construction);
         result.add("reason", lastReason);
         result.put("busy", pending != null);
+        result.put("cancel", !finished() && canCancel());
         boolean belt = !finished() && pending == null && affordable(Blocks.conveyor);
-        boolean press = belt && production && affordable(Blocks.graphitePress);
-        Jval grid = Jval.newArray(), mask = Jval.newArray();
+        boolean press = !finished() && pending == null && factory != null && affordable(factory);
+        Jval grid = Jval.newArray(), mask = Jval.newArray(), removals = Jval.newArray(), machines = Jval.newArray();
         for (int y = 0; y < height; y++) {
             StringBuilder row = new StringBuilder(), legal = new StringBuilder();
             for (int x = 0; x < width; x++) {
-                row.append(symbol(world.tile(x, y)));
+                Tile tile = world.tile(x, y);
+                row.append(symbol(tile));
+                if (tile.block() == factory && tile.build.tile == tile) {
+                    machines.add(Jval.newObject().put("x", x).put("y", y)
+                        .put("coal", tile.build.items.get(Items.coal)).put("sand", tile.build.items.get(Items.sand))
+                        .put("product", tile.build.items.get(target)).put("efficiency", tile.build.efficiency)
+                        .put("power", tile.build.power == null ? 1f : tile.build.power.status));
+                }
+                if (!finished() && pending == null && removable(x, y)) {
+                    removals.add(Jval.newObject().put("x", x).put("y", y));
+                }
                 int bits = 0;
                 if (belt) {
                     for (int r = 0; r < 4; r++) {
                         if (placeable(Blocks.conveyor, x, y, r)) bits |= 1 << r;
                     }
                 }
-                if (press && placeable(Blocks.graphitePress, x, y, 0)) bits |= 16;
+                if (press && placeable(factory, x, y, 0)) bits |= 16;
                 legal.append(Character.forDigit(bits, 32));
             }
             grid.add(row.toString());
@@ -250,6 +386,8 @@ final class Scenario {
         }
         result.add("grid", grid);
         result.add("mask", mask);
+        result.add("remove", removals);
+        result.add("machines", machines);
         return result;
     }
 }

@@ -43,7 +43,7 @@ public final class DesktopBridge extends Mod {
     private String status() {
         Scenario scene = protocol.scenario;
         if (scene == null || !scene.isCurrent()) return "";
-        String phase = scene.success ? "TARGET REACHED" : scene.truncated ? "TIME LIMIT" : scene.construction;
+        String phase = scene.phase();
         String windows = scene.finished() ? "Final 6s windows" : "Latest 6s windows";
         return "[accent]AUTO CONTROL[]  /  " + phase + "\n" +
             "Delivered " + scene.product() + "  " + scene.delivered() + "\n" +
