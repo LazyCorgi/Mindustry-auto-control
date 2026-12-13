@@ -15,7 +15,8 @@ from .env import LocalWorker
 
 DEFAULT = DefenseOptions()
 CANDIDATES = {
-    "baseline": replace(DEFAULT, feedback=False),
+    "baseline": replace(DEFAULT, feedback=False, routing_repair=False),
+    "supply": replace(DEFAULT, routing_repair=False),
     "feedback": DEFAULT,
     "capacity": replace(DEFAULT, copper_target=1.45, expansion_batch=4, power_margin=1.3),
     "steady": replace(DEFAULT, copper_target=0.85, expansion_batch=2, power_margin=1.45, late_copper_reserve=560),
@@ -48,7 +49,11 @@ def replicate(source, sector, name, seed, ticks):
 
 def score(row):
     got = row["service"]
-    service = (12 * min(got["copper_per_second"] / 1.1, 1.45)
+    inputs = got["core_input_per_second"]
+    productive_input = (5 * min(inputs["copper"], 5) + 4 * min(inputs["lead"], 2)
+                        + 10 * sum(min(inputs[item], .6) for item in ("graphite", "silicon", "titanium", "metaglass")))
+    service = (productive_input - 8 * got["copper_deficit_fraction"]
+               - 2.5 * min(got["blocked_drills"], 6) - 3 * min(got["blocked_factories"], 4)
                - 16 * got["dry_turret_fraction"] - 18 * got["power_shortfall_fraction"]
                - 9 * got["low_copper_fraction"])
     return 100 * row["captured"] + 46 * row["wave"] / max(1, row["win_wave"]) + service
@@ -66,7 +71,12 @@ def report(rows):
         "score": round(mean(list(map(score, rows))), 3),
         **{field: round(mean([row["service"][field] for row in rows]), 3) for field in (
             "copper_per_second", "dry_turret_fraction", "power_shortfall_fraction", "low_copper_fraction",
+            "blocked_drills", "blocked_factories", "copper_deficit_fraction",
         )},
+        "core_input_per_second": {
+            item: round(mean([row["service"]["core_input_per_second"][item] for row in rows]), 3)
+            for item in rows[0]["service"]["core_input_per_second"]
+        },
     }
 
 

@@ -4,6 +4,7 @@ import unittest
 from unittest.mock import Mock
 
 from trainer.campaign import SectorBoard
+from trainer.campaign_eval import score
 from trainer.campaign_service import CampaignMonitor
 
 
@@ -16,6 +17,42 @@ def state(tick, stock, delivered, guns=(), networks=()):
 
 
 class CampaignService(unittest.TestCase):
+    def test_scoring_rewards_running_production_over_idle_mines(self):
+        drill = {"team": 1, "ore": "copper", "output_blocked": True}
+        factory = {"team": 1, "outputs": ["graphite"], "output_blocked": True}
+
+        def outcome(producers, incoming):
+            monitor = CampaignMonitor(state(0, 100, 0, producers))
+            after = state(600, 100, incoming, producers)
+            after["received"]["lead"] = incoming // 2
+            monitor.observe(after)
+            return {"captured": False, "wave": 1, "win_wave": 20, "service": monitor.summary()}
+
+        idle = outcome((), 0)
+        blocked = outcome((drill, factory), 40)
+        working = outcome((), 40)
+        self.assertEqual(blocked["service"]["blocked_drills"], 1)
+        self.assertEqual(blocked["service"]["blocked_factories"], 1)
+        self.assertEqual(blocked["service"]["core_input_per_second"]["lead"], 2)
+        self.assertGreater(score(working), score(blocked))
+        self.assertGreater(score(blocked), score(idle))
+
+    def test_output_repair_preserves_a_dedicated_ammunition_line(self):
+        board = Mock()
+        drill = {"block": "mechanical-drill", "x": 3, "y": 3, "size": 2, "ore": "copper", "output_blocked": True}
+        turret = {"block": "duo", "x": 7, "y": 3, "size": 1}
+        board.own = [drill, turret]
+        board.stock = {"copper": 120}
+        board.core_footprint = {(0, 0)}
+        board.core_receivers.return_value = {(0, 0), (1, 0)}
+        board.reachable_receivers.return_value = {(5, 3), (6, 3), (7, 3)}
+        self.assertFalse(SectorBoard.repair_output(board))
+        board.reconnect.assert_not_called()
+
+        board.reachable_receivers.return_value = {(0, 0), (7, 3)}
+        self.assertTrue(SectorBoard.repair_output(board))
+        board.reconnect.assert_called_once_with(drill, board.core_receivers.return_value)
+
     def test_power_repair_routes_relays_between_separated_networks(self):
         board = Mock()
         board.denied = set()

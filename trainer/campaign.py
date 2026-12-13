@@ -73,6 +73,7 @@ class DefenseOptions:
     copper_target: float = 1.0
     expansion_batch: int = 3
     power_margin: float = 1.15
+    routing_repair: bool = True
 
 
 class SectorBoard:
@@ -228,8 +229,8 @@ class SectorBoard:
                     queue.append(other)
         return available
 
-    def drill_route(self, position, count, destinations, paths):
-        occupied = footprint(position, 2)
+    def drill_route(self, position, count, destinations, paths, size=2):
+        occupied = footprint(position, size)
         starts = {near for tile in occupied for near in adjacent(tile) if near not in occupied}
         if starts & destinations:
             return Route(position, count, [])
@@ -243,12 +244,17 @@ class SectorBoard:
                 return Route(position, count, result)
         return None
 
-    def reachable_receivers(self, targets):
+    def reachable_receivers(self, targets, include_routers=False):
         predecessors = {}
         for belt in self.structures("conveyor", "titanium-conveyor"):
             pos = anchor(belt)
             target = tuple(adjacent(pos))[belt["rotation"]]
             predecessors.setdefault(target, []).append(pos)
+        if include_routers:
+            for router in self.structures("router"):
+                pos = anchor(router)
+                for target in adjacent(pos):
+                    predecessors.setdefault(target, []).append(pos)
         connected = set(targets)
         wave = deque(connected)
         while wave:
@@ -438,8 +444,35 @@ class SectorBoard:
     def reconnect(self, source, destinations):
         position = anchor(source)
         paths = self.routes_to(destinations, 55)
-        route = self.drill_route(position, 0, destinations, paths)
+        route = self.drill_route(position, 0, destinations, paths, source["size"])
         return bool(route and route.conveyors and self.reserve(list(reversed(route.conveyors))))
+
+    def repair_output(self):
+        blocked = [b for b in self.own if b.get("output_blocked")]
+        if not blocked:
+            return False
+        uses = {
+            "combustion-generator": ("coal",), "graphite-press": ("coal",),
+            "kiln": ("lead", "sand"), "silicon-smelter": ("coal", "sand"),
+        }
+        for source in blocked:
+            outputs = source.get("outputs") or (source.get("ore"),)
+            for item in outputs:
+                target = {"copper": 360, "lead": 200, "graphite": 110, "silicon": 100, "metaglass": 60}.get(item, 0)
+                if self.stock.get(item, 0) >= target:
+                    continue
+                sinks = set(self.core_footprint)
+                for building in self.own:
+                    block = building["block"]
+                    if AMMO.get(block) == item or item in uses.get(block, ()):
+                        sinks.update(footprint(anchor(building), building["size"]))
+                connected = self.reachable_receivers(sinks, include_routers=True)
+                tiles = footprint(anchor(source), source["size"])
+                if any(cell in connected for tile in tiles for cell in adjacent(tile) if cell not in tiles):
+                    continue
+                if self.reconnect(source, self.core_receivers()):
+                    return True
+        return False
 
     def recover_industry(self, research, launch_stock=None):
         needed = dict(launch_stock or {})

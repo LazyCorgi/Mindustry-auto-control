@@ -29,6 +29,8 @@ import mindustry.world.blocks.defense.turrets.ItemTurret;
 import mindustry.world.blocks.defense.turrets.ItemTurret.ItemTurretBuild;
 import mindustry.world.blocks.production.Drill;
 import mindustry.world.blocks.production.Drill.DrillBuild;
+import mindustry.world.blocks.production.GenericCrafter;
+import mindustry.world.blocks.production.GenericCrafter.GenericCrafterBuild;
 import mindustry.world.blocks.power.PowerGraph;
 import mindustry.world.blocks.power.PowerGenerator;
 import mindustry.world.blocks.storage.CoreBlock;
@@ -585,7 +587,18 @@ final class Campaign {
                     entry.put("ore", d.dominantItem.name).put("ore_tiles", d.dominantItems)
                         .put("drill_rate", 60f * d.lastDrillSpeed)
                         .put("drill_capacity", 60f * d.dominantItems / ((Drill)d.block).getDrillTime(d.dominantItem))
-                        .put("buffered", d.items.total());
+                        .put("buffered", d.items.total())
+                        .put("output_blocked", d.enabled && d.items.total() >= d.block.itemCapacity);
+                } else if (building instanceof GenericCrafterBuild crafter &&
+                        ((GenericCrafter)crafter.block).outputItems != null) {
+                    Jval outputs = Jval.newArray();
+                    boolean blocked = false;
+                    for (ItemStack output : ((GenericCrafter)crafter.block).outputItems) {
+                        outputs.add(output.item.name);
+                        blocked |= crafter.items.get(output.item) + crafter.scaleOutput(output.amount)
+                            > crafter.block.itemCapacity;
+                    }
+                    entry.put("outputs", outputs).put("output_blocked", crafter.enabled && blocked);
                 }
                 structures.add(entry);
             }

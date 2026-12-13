@@ -4,6 +4,7 @@ from collections import deque
 
 AMMO = {"duo": "copper", "scatter": "lead", "hail": "graphite", "salvo": "graphite", "scorch": "coal"}
 WINDOW_TICKS = 2400
+CORE_MATERIALS = ("copper", "lead", "graphite", "silicon", "titanium", "metaglass")
 
 
 class CampaignMonitor:
@@ -19,6 +20,9 @@ class CampaignMonitor:
         self.low_stock_ticks = 0
         self.low_fuel_ticks = 0
         self.isolated_ticks = 0
+        self.blocked_drill_ticks = self.blocked_factory_ticks = 0
+        self.copper_deficit_ticks = 0
+        self.core_input = observation["received"].copy()
         self.observe(observation)
 
     def observe(self, obs):
@@ -37,6 +41,16 @@ class CampaignMonitor:
         self.low_fuel_ticks += elapsed * sum(n.get("generation", 0) < 0.05 and n.get("capacity", 0) > 0.05 for n in short)
         self.isolated_ticks += elapsed * sum(n.get("capacity", 0) <= 0.05 for n in short)
         self.low_stock_ticks += elapsed * (old["stock"].get("copper", 0) < 80)
+        self.copper_deficit_ticks += elapsed * (old["stock"].get("copper", 0) < 360 and self.rate < self.wanted_rate)
+        for producer in old["structures"]:
+            if producer["team"] != old["team"] or not producer.get("output_blocked"):
+                continue
+            if "ore" in producer:
+                self.blocked_drill_ticks += elapsed
+            elif producer.get("outputs"):
+                self.blocked_factory_ticks += elapsed
+        if not obs["lost"]:
+            self.core_input = obs["received"].copy()
         self.previous = obs
 
         self.samples.append((tick, contributed, stock))
@@ -53,12 +67,14 @@ class CampaignMonitor:
 
     def summary(self):
         elapsed = max(1, self.previous["tick"] - self.start["tick"])
-        incoming = self.previous["received"].get("copper", 0)
-        if self.previous["lost"]:
-            # The last frame has no core; use the preceding cumulative measurement.
-            incoming = self.samples[-2][1] if len(self.samples) > 1 else 0
+        inputs = {item: round(max(0, self.core_input.get(item, 0) - self.start["received"].get(item, 0)) * 60 / elapsed, 3)
+                  for item in CORE_MATERIALS}
         return {
-            "copper_per_second": round(max(0, incoming - self.start["received"].get("copper", 0)) * 60 / elapsed, 3),
+            "copper_per_second": inputs["copper"],
+            "core_input_per_second": inputs,
+            "blocked_drills": round(self.blocked_drill_ticks / elapsed, 3),
+            "blocked_factories": round(self.blocked_factory_ticks / elapsed, 3),
+            "copper_deficit_fraction": round(self.copper_deficit_ticks / elapsed, 4),
             "dry_turret_fraction": round(self.ammo_dry / max(1, self.ammo_total), 4),
             "power_shortfall_fraction": round(self.power_short / max(1, self.power_time), 4),
             "power_active_ticks": self.power_time,
@@ -104,6 +120,8 @@ def supply_priorities(board, monitor):
                 and board.recover_industry((), {"graphite": 110})):
             return True
     if board.repair_power(dangerous):
+        return True
+    if not dangerous and board.defense.routing_repair and board.repair_output():
         return True
 
     if obs["stock"]["copper"] < 360 and monitor.rate < monitor.wanted_rate:
