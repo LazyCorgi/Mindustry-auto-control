@@ -1,49 +1,74 @@
 # Mindustry 自动控制
 
-在 Mindustry v160.8 中自动建设并运行小型石墨产线。控制器读取地图、施工权限和核心库存，选择石墨压缩机位置，绕开障碍并连接煤炭入口与石墨交付端。Mindustry 自己完成施工、扣料、加工和运输。项目包含同一引擎上的运输强化学习课程和可视验收入口。
+在 Mindustry v160.8 的小型场景中自动规划和建设产线，恢复被破坏的物流，协调生产与炮塔供弹，并调度机动小队。游戏引擎负责原生施工、扣料、物资运输、加工、炮塔射击和单位武器。仓库中的 CPU 策略包可以直接加载。
 
-## 运行
+## 运行和验收
 
-开发与验收环境为 Linux x86-64、Python 3.12、JDK 17。脚本校验官方桌面端与服务端 JAR 的 SHA-256，并在缺少 JDK 17 时将 Zulu JDK 安装到项目的 `.cache/`。可通过 `JDK_HOME` 指定已有的 JDK 17。施工、搜索和训练使用 CPU，桌面端使用本机图形驱动。
+项目以 Linux x86-64、Python 3.12 和 JDK 17 验证。引导脚本校验官方桌面端与服务端 JAR 的 SHA-256，并在缺少 JDK 17 时将 Zulu JDK 安装到项目的 `.cache/`。可通过 `JDK_HOME` 选择已有的 JDK 17。
 
 ```bash
 bash scripts/bootstrap.sh
-python3 -m trainer.desktop --seed 42
+python3 -m trainer.desktop --scenario JointTiny --profile exports/cpu --seed 10007
 ```
 
-第二条命令从图形桌面会话的终端执行。窗口右上角小地图、主地图与顶部的交付面板可以一起观察。面板显示 `TARGET REACHED` 后，游戏窗会保持打开，可以继续查看传送带、压缩机和容器。关闭窗口即可结束演示。桌面数据、日志和最终指标分别保存在该次 `runtime/desktop-*/` 目录内，与日常存档分开。
+桌面命令在图形桌面会话中运行。顶部面板显示交付、拦截波次和小队状态。出现 `TARGET REACHED` 后窗口会保持打开。每次演示的独立数据目录、`game.log` 与 `result.json` 位于 `runtime/desktop-*/`。
 
 ```bash
-python3 -m trainer.run --scenario ProductionTiny --policy planner --seed 2000 --episodes 64
-python3 -m trainer.learn --episodes 1200 --seed 17
-python3 -m trainer.run --scenario TransportTiny --policy q --model runs/transport-q.json
-python3 -m trainer.desktop --scenario TransportTiny --model runs/transport-q.json
+python3 -m trainer.deploy
+python3 -m trainer.run --scenario RepairTiny --profile exports/cpu --seed 5000 --episodes 32
+python3 -m trainer.run --scenario JointTiny --profile exports/cpu --seed 10000 --episodes 64
 python3 -m unittest discover -s tests -v
+```
+
+## 场景
+
+| 场景 | 控制任务 | 初始预算 |
+| --- | --- | --- |
+| `TransportTiny` | 绕过障碍，持续交付铜 | 18 铜 |
+| `ProductionTiny` | 选址并布线，持续交付石墨 | 120 铜、35 铅 |
+| `SiliconTiny` | 用独立煤线、沙线及原版电网给硅炉供料 | 72 铜、28 铅 |
+| `RepairTiny` | 硅产线持续交付后，重建被破坏的在运传送带，再验证持续产能 | 72 铜、28 铅 |
+| `DefenseTiny` | 共享预算建设石墨产线和炮塔供弹线，拦截两波袭击 | 132 铜、35 铅 |
+| `TacticsTiny` | 独立小队拦截来犯单位，使用移动、攻击、保持和撤退指令 | 无施工预算 |
+| `JointTiny` | 通过同一引擎同时验收石墨交付、炮塔拦截和小队防守 | 132 铜、35 铅 |
+
+石墨和铜目标均为累计交付至少 10 件，并在连续两个 6 游戏秒窗口内各交付至少 3 件。硅目标提高到累计 18 件、每个窗口至少 6 件。维修考核要求用原朝向重建断点，重建后继续运行两个完整窗口，并有至少 18 件新增交付。固定物品源与容器属于场景设施。
+
+## 学习与对照
+
+```bash
+python3 -m trainer.learn --episodes 1200 --seed 17
+python3 -m trainer.construction --rollouts 384 --seed 17
+python3 -m trainer.dispatch --training-maps 64 --seed 17
+python3 -m trainer.tactics --training-maps 96 --seed 17
 python3 -m trainer.bench --workers 1 2 4 --episodes 128
 ```
 
-`trainer.run` 也支持 `wait` 和 `random` 对照。训练命令将模型权重、训练种子和实验元数据写到 JSON，并保存验证集与测试集逐局数据。首版采用回合式蒙特卡洛控制来估计动作价值。训练在种子 0–255 采样，验证使用 1000–1031，测试使用 2000–2063。运输策略沿当前传送带前沿选择下一格输出方向，因此评估也包括使用同一前沿规则与掩码的随机策略。
+训练命令保存模型和留出集逐局数据到 `runs/`。运输策略用回合式蒙特卡洛控制估计前沿动作价值。硅产线与维修共用一个线性评分器，按在游戏中采样的回报，从搜索生成的厂址与物流方案中联合选择。防守调度使用学到的任务价值选择生产或防守优先，按共享库存检查两项需求的预算。小队策略按敌方位置和数量选择接敌方案，移动控制和武器瞄准在游戏内执行。
 
-## 场景和动作协议
+建设课程另提供可选的 Gymnasium 接口。基础运行与 CPU 策略包使用 Python 标准库。
 
-| 场景 | 控制权限 | 初始预算 | 时限 |
-| --- | --- | --- | --- |
-| `TransportTiny` | 放置传送带，路径有长短、高差和局部障碍变化 | 18 铜 | 25 游戏秒 |
-| `ProductionTiny` | 放置传送带和 2×2 石墨压缩机，厂址与两段线路一起选择 | 120 铜、35 铅 | 60 游戏秒 |
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements-gym.txt
+.venv/bin/python -m unittest discover -s tests -v
+```
 
-两个场景都要求累计交付至少 10 件，且相邻两个 6 游戏秒窗口各至少交付 3 件。单独的原版物品源提供物料，原版容器计入净交付。ProductionTiny 的物品源提供煤，容器只统计石墨。施工使用原版 Mega 建造队列，压缩机消耗 75 铜和 30 铅。物品源、容器和核心均为固定设施。
+`trainer.gym_env.MindustryConstructionEnv` 提供四个建设课程的固定离散动作编号、合法掩码，以及地图、设备库存、供电和进度张量。动作 0 为等待，动作 1 为取消。其余槽位以 `y * 21 + x` 排序，每格依次为四个传送带朝向、场景允许的加工建筑和拆除。 [Gymnasium Env 接口](https://gymnasium.farama.org/api/env/)
 
-- `describe` 返回游戏版本、运行模式和达标指标。 `reset` 接收 `scenario` 与有符号 32 位 `seed`。
-- `step` 接收合法回合 ID、1–360 tick 和 `WAIT` 或 `PLACE`。返回起止 tick、实际步数、施工受理状态、奖励、结束标志与快照。受理后在快照中跟踪 `IN_PROGRESS`、`SUCCEEDED` 或 `FAILED`。
-- 坐标以左下角 `(0, 0)` 为原点，向右、向上递增。传送带朝向 0–3 依次为东、北、西、南。2×2 压缩机使用左下角作为施工锚点。
-- `grid[y][x]` 记录场景、建筑与施工占用。 `mask[y][x]` 用一个 32 进制字符编码可放置动作，位 0–3 对应四个传送带朝向，位 4 对应压缩机。每次施工前由引擎复核。
-- 每条请求都有 `version=1` 和递增的 `request_id`。同一 worker 拒绝重放以及来自旧回合的 step。无界面 worker 通过专用标准输入输出交换 JSON 行。桌面演示使用独立运行目录下的原子文件交换。两端均在游戏线程读写世界，游戏日志独立记录。
-- 无界面 worker 每个 tick 推进一次引擎逻辑和异步更新，等待命令期间冻结。桌面游戏按正常时间推进，步长可跨过请求的最小 tick 数。桌面入口和 Python 控制器使用相同的场景代码、建造语义和交付指标。
+## 引擎接口
 
-## 当前边界
+- `describe` 返回游戏和观测动作版本。 `reset` 接收场景和有符号 32 位种子。 `step` 接收回合 ID、1–360 个 tick 和动作。
+- 建设动作包括 `WAIT`、`PLACE`、`REMOVE` 和 `CANCEL_PLAN`。施工由原版 Mega 队列执行，快照报告进行中、完成、取消或失败。场景固定设施受保护。
+- 小队接受 `MOVE(x,y)`、`ATTACK(target)`、`HOLD` 和 `RETREAT`。攻击目标是快照中可见的本局单位编号。
+- 地图原点在左下角，坐标向右、向上递增。传送带朝向 0–3 依次为东、北、西、南。2×2 工厂的施工锚点在其左下角。
+- `grid[y][x]` 记录地形、建筑与施工占用。 `mask[y][x]` 的位 0–3 为传送带朝向，位 4 为场景工厂。拆除、取消、炮塔和小队目标有各自的权限字段。
+- 每条请求带协议版本和递增的请求 ID。无界面 worker 通过 JSON 行与 Python 交换，等待请求期间冻结游戏时间。桌面客户端按正常速度更新，经独立目录中的原子文件进行交换。两端共用场景逻辑和执行校验。
 
-ProductionTiny 的联合选址和布线由确定性搜索完成。已训练的策略覆盖 TransportTiny。场景使用固定物料源和小型白名单施工区，当前动作集为放置和等待。维修、拆除、采矿、防御调度、战役控制和大地图推理延迟评估属于后续里程碑。
+## 实验边界
 
-项目直接复用已校验的官方发布包构建薄适配层。上游基线为 `v160.8`，提交 `19a0f40d44514f4802a8b79770456e7e32e34da0`。 [Mindustry 官方发布](https://github.com/Anuken/Mindustry/releases/tag/v160.8)
+目前的课程覆盖固定规模的小地图，使用固定供料设施和受控袭击。部署包使用方案评分、任务价值表和游戏原生控制。大地图、独立采矿、任意配方、战役管理、更复杂的维修和长期调度需要单独验收。
 
-[验收与实测记录](docs/acceptance.md) · [初始实施指南](Mindustry%20强化学习实施指南.md)
+上游基线为 `v160.8`，提交 `19a0f40d44514f4802a8b79770456e7e32e34da0`。 [Mindustry 官方发布](https://github.com/Anuken/Mindustry/releases/tag/v160.8)
+
+[首轮验收记录](docs/acceptance.md) · [进阶验收记录](docs/advanced-acceptance.md) · [初始实施指南](Mindustry%20强化学习实施指南.md)
