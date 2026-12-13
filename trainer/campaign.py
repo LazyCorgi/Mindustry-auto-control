@@ -697,7 +697,8 @@ class SectorBoard:
     def repair_power(self, dangerous):
         networks = [n for n in self.observation.get("networks", ()) if n["forecast"] > 0.05]
         disconnected = [n for n in networks if n["capacity"] < 0.05]
-        energized_nodes = [b for b in self.structures("power-node") if any(
+        power_nodes = self.structures("power-node")
+        energized_nodes = [b for b in power_nodes if any(
             n["id"] == b.get("graph") and n["capacity"] > 0 for n in self.observation.get("networks", ()))]
         for n in disconnected:
             unpowered = [b for b in self.own if b.get("graph") == n["id"]]
@@ -741,7 +742,7 @@ class SectorBoard:
         if self.stock["coal"] < 25 and self.economy("coal", 5):
             return True
         if shortage["capacity"] < need and len(plants) < max(5, self.defense.shore_generators):
-            nodes = [anchor(b) for b in energized_nodes if b.get("graph") == shortage["id"]]
+            nodes = [anchor(b) for b in power_nodes if b.get("graph") == shortage["id"]]
             if nodes and self.powered_plant("combustion-generator", ["coal"], near=nodes):
                 return True
         return False
