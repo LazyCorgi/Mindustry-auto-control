@@ -23,7 +23,7 @@ CANDIDATES = {
 }
 
 
-def replicate(source, sector, name, seed, ticks, all_tech=False):
+def replicate(source, sector, name, seed, ticks, all_tech=False, defense=None):
     with tempfile.TemporaryDirectory(prefix="serpulo-eval-") as folder:
         root = Path(folder)
         data = root / "config"
@@ -37,7 +37,7 @@ def replicate(source, sector, name, seed, ticks, all_tech=False):
             initial = opened["observation"]
             if initial["captured"]:
                 raise RuntimeError(f"Evaluation requires an uncaptured native save, {sector} is already captured")
-            final, _ = run_sector(client, opened, ticks, lambda *_: None, defense=CANDIDATES[name])
+            final, _ = run_sector(client, opened, ticks, lambda *_: None, defense=defense or CANDIDATES[name])
     native_file = source / "saves" / f"sector-serpulo-{initial['id']}.msav"
     return {
         "profile": source.parent.name, "scenario": sector, "variant": name, "seed": seed, "all_tech": all_tech,

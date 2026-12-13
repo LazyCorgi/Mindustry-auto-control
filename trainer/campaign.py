@@ -75,6 +75,10 @@ class DefenseOptions:
     expansion_batch: int = 3
     power_margin: float = 1.15
     routing_repair: bool = True
+    coastal_hails: int = 8
+    midgame_duos: int = 20
+    midgame_barriers: int = 10
+    shore_barriers: int = 18
 
 
 class SectorBoard:
@@ -933,14 +937,14 @@ def choose(board, research=(), stock_goal=None, monitor=None):
 
     if two:
         if not obs["captured"] and obs["win_wave"] >= 25 and obs["wave"] <= 24:
-            if len(board.structures("duo")) >= 4 and board.coastal_artillery():
+            if len(board.structures("duo")) >= 4 and board.coastal_artillery(board.defense.coastal_hails):
                 return board.actions
         if not obs["captured"] and obs["win_wave"] >= 25 and board.ammo_battery(board.defense.shore_battery):
             return board.actions
         if not obs["captured"] and obs["wave"] > 3 and board.resupply():
             return board.actions
         if not obs["captured"] and obs["win_wave"] >= 18 and len(board.structures("duo")) >= 5:
-            limit = 18 if obs["win_wave"] >= 25 else 10
+            limit = board.defense.shore_barriers if obs["win_wave"] >= 25 else board.defense.midgame_barriers
             if copper > 170 and board.barriers(limit):
                 return board.actions
         if not obs["captured"] and obs["win_wave"] >= 18 and len(board.structures("duo")) >= 4:
@@ -970,7 +974,10 @@ def choose(board, research=(), stock_goal=None, monitor=None):
                 return board.actions
             if obs["win_wave"] >= 25 and board.battery("scatter", board.defense.shore_scatter):
                 return board.actions
-            if board.battery("duo", board.defense.shore_duos if obs["win_wave"] >= 25 else 20 if obs["win_wave"] >= 18 else 16 if obs["win_wave"] >= 15 else 11):
+            duo_goal = (board.defense.shore_duos if obs["win_wave"] >= 25
+                        else board.defense.midgame_duos if obs["win_wave"] >= 18
+                        else 16 if obs["win_wave"] >= 15 else 11)
+            if board.battery("duo", duo_goal):
                 return board.actions
             board.battery("scatter", 7 if obs["win_wave"] >= 15 else 5)
     return board.actions
