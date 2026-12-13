@@ -19,6 +19,9 @@ def main():
     parser.add_argument("--sector", required=True)
     parser.add_argument("--ticks", type=int, default=300_000)
     parser.add_argument("--defense-model", type=Path, help="Service-aware parameters selected by campaign_eval")
+    parser.add_argument("--launch-copper", default=LAUNCH_SUPPLIES["copper"], type=int)
+    parser.add_argument("--launch-lead", default=LAUNCH_SUPPLIES["lead"], type=int)
+    parser.add_argument("--launch-graphite", default=0, type=int)
     args = parser.parse_args()
     profile = args.profile.resolve()
     data = profile / "config"
@@ -59,7 +62,8 @@ def run(data, args):
     try:
         client = CampaignClient(FileTransport(directory, process))
         client.request("open", sector=args.origin)
-        opened = client.request("open", sector=args.sector, supplies=LAUNCH_SUPPLIES)
+        supplies = {"copper": args.launch_copper, "lead": args.launch_lead, "graphite": args.launch_graphite}
+        opened = client.request("open", sector=args.sector, supplies=supplies)
         with (directory / "trace.jsonl").open("w") as trace_file:
             parameters = json.loads(args.defense_model.read_text())["parameters"] if args.defense_model else {}
             final, ready = run_sector(client, opened, args.ticks, trace, defense=DefenseOptions(**parameters))

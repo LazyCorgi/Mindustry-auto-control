@@ -175,6 +175,7 @@ final class Campaign {
             state.rules.defaultTeam.core().requestSpawn(pilot);
         }
         if (!existing) save();
+        if (realtime) Core.graphics.setTitle("Mindustry | " + preset.localizedName);
         advanceResearch();
         return "";
     }

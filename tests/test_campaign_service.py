@@ -1,7 +1,9 @@
 """Check measurement and scheduling inputs independently of cosmetic map changes."""
 
 import unittest
+from unittest.mock import Mock
 
+from trainer.campaign import SectorBoard
 from trainer.campaign_service import CampaignMonitor
 
 
@@ -14,6 +16,16 @@ def state(tick, stock, delivered, guns=(), networks=()):
 
 
 class CampaignService(unittest.TestCase):
+    def test_power_repair_routes_relays_between_separated_networks(self):
+        board = Mock()
+        board.denied = set()
+        board.constructible.side_effect = lambda cell, _: cell[1] == 0 and cell[0] not in (0, 20)
+        self.assertTrue(SectorBoard.join_power(board, [(0, 0)], [(20, 0)]))
+        actions = board.reserve.call_args.args[0]
+        positions = [0, *(action["x"] for action in actions), 20]
+        self.assertEqual(len(actions), 3)
+        self.assertTrue(all(0 < right - left <= 5 for left, right in zip(positions, positions[1:])))
+
     def test_short_copper_changes_scale_target(self):
         monitor = CampaignMonitor(state(0, 120, 0))
         monitor.observe(state(1200, 20, 10))

@@ -87,6 +87,22 @@ def supply_priorities(board, monitor):
     dangerous = risk_near_core(board)
     if dry and board.resupply(0):
         return True
+    if not dangerous and obs["win_wave"] >= 25:
+        # Lead feeds anti-air ammunition, power repairs and further construction.
+        if obs["stock"]["lead"] < 175:
+            lead_mines = sum(b.get("ore") == "lead" for b in board.own)
+            for _ in range(min(2, board.defense.expansion_batch)):
+                target = min(18, lead_mines + 2)
+                if not (board.economy("lead", target, separate=True) or board.economy("lead", target)):
+                    break
+            if board.actions:
+                return True
+            if obs["stock"]["lead"] < 45 and board.gather("lead", 140):
+                return True
+        if (obs["wave"] >= 5 and obs["wave_timer"] > 1800 and board.structures("hail")
+                and obs["stock"]["graphite"] < 70
+                and board.recover_industry((), {"graphite": 110})):
+            return True
     if board.repair_power(dangerous):
         return True
 

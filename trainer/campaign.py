@@ -644,8 +644,7 @@ class SectorBoard:
             usage = self.catalog["blocks"][block].get("power_usage", 0)
             if block == "arc":
                 usage *= 0.6
-            guaranteed = state["generation"] + state["stored"] / 1500
-            return guaranteed >= self.defense.power_margin * (usage + state["forecast"])
+            return state["generation"] >= self.defense.power_margin * (usage + state["forecast"])
 
         if (self.catalog["blocks"]["mender"]["unlocked"] and can_power("mender")
                 and len(self.structures("mender")) < (5 if obs["win_wave"] >= 25 else 3)):
@@ -730,6 +729,13 @@ class SectorBoard:
         if shortage["generation"] >= need or (shortage["needed"] > 0 and shortage["minimum"] >= 0.95
                                                 and shortage["stored"] > 0.5 * shortage["storage"]):
             return False
+        surplus_ids = {n["id"] for n in self.observation["networks"]
+                       if n["generation"] > n["forecast"] * self.defense.power_margin + 0.05}
+        loaded = [anchor(b) for b in self.own if b.get("graph") == shortage["id"]]
+        surplus = [anchor(b) for b in self.own if b.get("graph") in surplus_ids
+                   and b.get("graph") != shortage["id"]]
+        if self.join_power(loaded, surplus):
+            return True
         if self.stock["copper"] < 100:
             return False
         if self.stock["coal"] < 25 and self.economy("coal", 5):
@@ -738,6 +744,30 @@ class SectorBoard:
             nodes = [anchor(b) for b in energized_nodes if b.get("graph") == shortage["id"]]
             if nodes and self.powered_plant("combustion-generator", ["coal"], near=nodes):
                 return True
+        return False
+
+    def join_power(self, loaded, surplus):
+        if not loaded or not surplus:
+            return False
+        offsets = [(dx, dy) for dy in range(-5, 6) for dx in range(-5, 6) if 0 < math.hypot(dx, dy) <= 5.6]
+        queue = deque((pos, ()) for pos in loaded)
+        seen = set(loaded)
+        while queue:
+            pos, path = queue.popleft()
+            gap = min(math.dist(pos, target) for target in surplus)
+            if path and gap <= 5.6:
+                if self.reserve([build("power-node", cell) for cell in path]):
+                    return True
+                continue
+            if len(path) >= 5 or gap > (6 - len(path)) * 5.6:
+                continue
+            for dx, dy in offsets:
+                cell = pos[0] + dx, pos[1] + dy
+                if cell in seen:
+                    continue
+                seen.add(cell)
+                if ("power-node", *cell) not in self.denied and self.constructible(cell, 1):
+                    queue.append((cell, (*path, cell)))
         return False
 
     def armed_build(self, block, position):
