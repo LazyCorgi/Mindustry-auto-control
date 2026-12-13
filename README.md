@@ -15,7 +15,9 @@ python3 -m trainer.campaign_view --profile runtime/serpulo --origin crateredBatt
 
 前两个命令分别运行加速战役和准备下一次发射。最后一条从当前桌面会话打开原版战役客户端，使用相同的控制器，按正常游戏速度运行。每个战役配置的原生存档位于指定目录下的 `config/saves/`，加速日志在 `trace.jsonl`，桌面日志在 `runtime/campaign-desktop-*/`。同一个配置同时只允许一个控制器运行。
 
-当前已实跑原版 Ground Zero、Frozen Forest 和 Cratered Battleground 的占领及连续推进。Ruinous Shores 的桌面发射和自动建设已验证，守波用独立配置继续迭代。 [赛普罗战役记录](docs/serpulo-campaign.md)
+加上 `--all-tech` 可将赛普罗科技树中的建筑、单位、物品和液体解锁到当前配置。关卡继续按原版占领条件推进，施工与发射继续扣除实际物资。批量评估支持相同的选项，解锁记录保存在各自的临时配置中。
+
+当前已在原版战役中实际占领 Ground Zero、Frozen Forest、Cratered Battleground 和 Ruinous Shores，并从原生存档发射至 Windswept Islands。控制器根据进核心的铜流量、实弹库存和带载电网的供电情况扩产、补弹、修复电网。多地图训练与占领结果见 [赛普罗战役记录](docs/serpulo-campaign.md)。
 
 ## 运行和验收
 
