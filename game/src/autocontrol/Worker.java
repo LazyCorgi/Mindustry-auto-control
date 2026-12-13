@@ -26,9 +26,12 @@ public final class Worker implements ApplicationListener {
     private final PrintStream output;
     private final BufferedInputStream input = new BufferedInputStream(System.in);
     private final Protocol protocol = new Protocol(false);
+    private final boolean campaignMode;
+    private CampaignProtocol campaign;
 
-    private Worker(PrintStream output) {
+    private Worker(PrintStream output, boolean campaignMode) {
         this.output = output;
+        this.campaignMode = campaignMode;
     }
 
     public static void main(String[] args) {
@@ -36,7 +39,7 @@ public final class Worker implements ApplicationListener {
         System.setOut(System.err);
         Vars.platform = new Platform() {};
         Vars.net = new Net(platform.getNet());
-        new SteppingApplication(new Worker(frames));
+        new SteppingApplication(new Worker(frames, args.length > 0 && args[0].equals("--campaign")));
     }
 
     @Override
@@ -46,6 +49,20 @@ public final class Worker implements ApplicationListener {
         headless = true;
         Vars.loadSettings();
         Vars.init();
+        if (campaignMode) {
+            logicVars = new mindustry.logic.GlobalVars() {
+                @Override public void update() {
+                    var localPilot = Vars.player;
+                    // The headless local pilot has no client audio state.
+                    Vars.player = null;
+                    try {
+                        super.update();
+                    } finally {
+                        Vars.player = localPilot;
+                    }
+                }
+            };
+        }
 
         UI.loadColors();
         Fonts.loadContentIconsHeadless();
@@ -59,6 +76,7 @@ public final class Worker implements ApplicationListener {
             @Override public float getDeltaTime() { return 1f / 60f; }
         };
         Time.setDeltaProvider(() -> 1f);
+        if (campaignMode) campaign = new CampaignProtocol(false);
     }
 
     @Override
@@ -73,17 +91,23 @@ public final class Worker implements ApplicationListener {
             try {
                 request = Jval.read(line);
             } catch (RuntimeException exception) {
-                output.println(protocol.error(Jval.NULL, "malformed-json"));
+                output.println(campaignMode ? campaign.error(Jval.NULL, "malformed-json") : protocol.error(Jval.NULL, "malformed-json"));
                 return;
             }
-            Jval response = protocol.accept(request);
+            Jval response = campaignMode ? campaign.accept(request) : protocol.accept(request);
             while (response == null) {
                 ((SteppingApplication) Core.app).drainPosts();
+                if (campaignMode) campaign.campaign.beforeTick();
                 asyncCore.begin();
                 logic.update();
                 asyncCore.end();
-                protocol.scenario.afterUpdate(Time.delta);
-                response = protocol.updated();
+                if (campaignMode) {
+                    campaign.campaign.afterTick(Time.delta);
+                    response = campaign.updated(Time.delta);
+                } else {
+                    protocol.scenario.afterUpdate(Time.delta);
+                    response = protocol.updated();
+                }
             }
             output.println(response);
             if (response.getBool("closed", false)) Core.app.exit();

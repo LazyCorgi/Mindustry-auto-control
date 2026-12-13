@@ -31,20 +31,30 @@ class Transport(Protocol):
 
 
 class LocalWorker:
+    def __init__(self, workdir=None, campaign=False):
+        self.workdir = workdir
+        self.campaign = campaign
+
     def __enter__(self):
-        self.directory = tempfile.TemporaryDirectory(prefix="mindustry-worker-")
+        self.directory = tempfile.TemporaryDirectory(prefix="mindustry-worker-") if self.workdir is None else None
+        cwd = self.directory.name if self.directory is not None else self.workdir
+        Path(cwd).mkdir(parents=True, exist_ok=True)
         self.log = tempfile.TemporaryFile(mode="w+b")
         try:
             classpath = os.pathsep.join(str(ROOT / path) for path in (
                 "build/autocontrol.jar", ".cache/server-release.jar"
             ))
+            command = [java(), "-XX:ActiveProcessorCount=2", "-Xmx768m" if self.campaign else "-Xmx384m",
+                       "-cp", classpath, "autocontrol.Worker"]
+            if self.campaign:
+                command.append("--campaign")
             self.process = subprocess.Popen(
-                [java(), "-XX:ActiveProcessorCount=2", "-Xmx384m", "-cp", classpath, "autocontrol.Worker"],
-                cwd=self.directory.name, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.log,
+                command, cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.log,
             )
         except BaseException:
             self.log.close()
-            self.directory.cleanup()
+            if self.directory is not None:
+                self.directory.cleanup()
             raise
         self.frames = bytearray()
         return self
@@ -60,7 +70,8 @@ class LocalWorker:
         self.process.stdin.close()
         self.process.stdout.close()
         self.log.close()
-        self.directory.cleanup()
+        if self.directory is not None:
+            self.directory.cleanup()
 
     def exchange(self, frame):
         import select
