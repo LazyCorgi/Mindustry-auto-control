@@ -2,6 +2,21 @@
 
 在 Mindustry v160.8 的小型场景中自动规划和建设产线，恢复被破坏的物流，协调生产与炮塔供弹，并调度机动小队。游戏引擎负责原生施工、扣料、物资运输、加工、炮塔射击和单位武器。仓库中的 CPU 策略包可以直接加载。
 
+## 原版赛普罗战役
+
+战役入口使用官方赛普罗地图、原生存档、核心机、科技树、矿石和敌方波次。控制器会采矿、建设原版钻头和输送线、用核心库存研究和发射、给炮塔运送实弹，并建立煤炭加工与电力设施。战役和原有 Tiny 课程使用各自的运行入口。
+
+```bash
+bash scripts/bootstrap.sh
+python3 -m trainer.campaign --profile runtime/serpulo --through crateredBattleground --ticks 650000
+python3 -m trainer.campaign --profile runtime/serpulo --sector crateredBattleground --through ruinousShores --prepare-next --ticks 1100000
+python3 -m trainer.campaign_view --profile runtime/serpulo --origin crateredBattleground --sector ruinousShores
+```
+
+前两个命令分别运行加速战役和准备下一次发射。最后一条从当前桌面会话打开原版战役客户端，使用相同的控制器，按正常游戏速度运行。每个战役配置的原生存档位于指定目录下的 `config/saves/`，加速日志在 `trace.jsonl`，桌面日志在 `runtime/campaign-desktop-*/`。同一个配置同时只允许一个控制器运行。
+
+当前已实跑原版 Ground Zero、Frozen Forest 和 Cratered Battleground 的占领及连续推进。Ruinous Shores 的桌面发射和自动建设已验证，守波用独立配置继续迭代。 [赛普罗战役记录](docs/serpulo-campaign.md)
+
 ## 运行和验收
 
 项目以 Linux x86-64、Python 3.12 和 JDK 17 验证。引导脚本校验官方桌面端与服务端 JAR 的 SHA-256，并在缺少 JDK 17 时将 Zulu JDK 安装到项目的 `.cache/`。可通过 `JDK_HOME` 选择已有的 JDK 17。

@@ -16,6 +16,8 @@ import java.nio.file.StandardCopyOption;
 
 public final class DesktopBridge extends Mod {
     private final Protocol protocol = new Protocol(true);
+    private CampaignProtocol campaign;
+    private boolean campaignMode;
     private Path requestPath, responsePath;
     private boolean processing, enabled = true;
 
@@ -23,18 +25,24 @@ public final class DesktopBridge extends Mod {
     public void init() {
         String directory = System.getProperty("autocontrol.ipc");
         if (directory == null) return;
+        campaignMode = Boolean.getBoolean("autocontrol.campaign");
         requestPath = Path.of(directory, "request.json");
         responsePath = Path.of(directory, "response.json");
         Events.on(ClientLoadEvent.class, event -> {
             Core.settings.put("backgroundpause", false);
-            Core.graphics.setTitle("Mindustry | Auto Control");
+            Core.graphics.setTitle(campaignMode ? "Mindustry | Serpulo Campaign" : "Mindustry | Auto Control");
+            if (campaignMode) {
+                campaign = new CampaignProtocol(true);
+                Events.run(Trigger.beforeGameUpdate, campaign.campaign::beforeTick);
+            }
             Core.scene.table(table -> {
                 table.top().margin(12f);
                 table.table(mindustry.ui.Styles.black6, panel -> {
                     panel.margin(12f);
                     panel.label(this::status).left();
                 }).padTop(58f);
-                table.visible(() -> protocol.scenario != null && protocol.scenario.isCurrent());
+                table.visible(() -> campaignMode ? campaign.campaign.current()
+                    : protocol.scenario != null && protocol.scenario.isCurrent());
             });
             Events.run(Trigger.update, this::read);
             Events.run(Trigger.afterGameUpdate, this::updated);
@@ -43,6 +51,7 @@ public final class DesktopBridge extends Mod {
     }
 
     private String status() {
+        if (campaignMode) return campaign.campaign.hud();
         Scenario scene = protocol.scenario;
         if (scene == null || !scene.isCurrent()) return "";
         String phase = scene.phase();
@@ -59,8 +68,8 @@ public final class DesktopBridge extends Mod {
             Jval frame;
             try {
                 frame = Files.size(requestPath) > Protocol.maxBytes
-                    ? protocol.error(Jval.NULL, "frame-too-large")
-                    : protocol.accept(Jval.read(Files.readString(requestPath)));
+                    ? (campaignMode ? campaign.error(Jval.NULL, "frame-too-large") : protocol.error(Jval.NULL, "frame-too-large"))
+                    : accept(Jval.read(Files.readString(requestPath)));
             } finally {
                 Files.delete(requestPath);
             }
@@ -72,11 +81,20 @@ public final class DesktopBridge extends Mod {
         }
     }
 
+    private Jval accept(Jval frame) {
+        return campaignMode ? campaign.accept(frame) : protocol.accept(frame);
+    }
+
     private void updated() {
-        if (protocol.scenario == null || !protocol.scenario.isCurrent()) return;
-        protocol.scenario.afterUpdate(Time.delta);
+        if (campaignMode) {
+            if (!campaign.campaign.current()) return;
+            campaign.campaign.afterTick(Time.delta);
+        } else {
+            if (protocol.scenario == null || !protocol.scenario.isCurrent()) return;
+            protocol.scenario.afterUpdate(Time.delta);
+        }
         if (!processing) return;
-        Jval result = protocol.updated();
+        Jval result = campaignMode ? campaign.updated(Time.delta) : protocol.updated();
         if (result == null) return;
         try {
             respond(result);
