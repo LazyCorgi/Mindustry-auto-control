@@ -30,12 +30,12 @@
 
 ```bash
 python3 -m trainer.campaign_eval \
-  --train crateredBattleground=runtime/serpulo-validation-a \
-  --train ruinousShores=runtime/serpulo-heavy-study \
-  --train windsweptIslands=runtime/serpulo-windswept-study \
-  --validate biomassFacility=runtime/serpulo-biomass-validation \
-  --validate windsweptIslands=runtime/serpulo-windswept-lean \
-  --validate ruinousShores=runtime/serpulo-naval-study \
+  --train crateredBattleground=archive/data/serpulo/checkpoints/train/serpulo-validation-a \
+  --train ruinousShores=archive/data/serpulo/checkpoints/train/serpulo-heavy-study \
+  --train windsweptIslands=archive/data/serpulo/checkpoints/train/serpulo-windswept-study \
+  --validate biomassFacility=archive/data/serpulo/checkpoints/holdout/serpulo-biomass-validation \
+  --validate windsweptIslands=archive/data/serpulo/checkpoints/holdout/serpulo-windswept-lean \
+  --validate ruinousShores=archive/data/serpulo/checkpoints/holdout/serpulo-naval-study \
   --seeds 3 --workers 8 --output runs/campaign-material-flow.json
 ```
 
@@ -61,7 +61,10 @@ python3 -m trainer.campaign_eval \
 两个独立复跑配置分别新增 164 项科技，包含火炮 Salvo、蓝瑟 Lancer、旋风 Cyclone 和匕首 Dagger。全科技风吹群岛复跑于第 27 波失守，生物质合成设施复跑于第 16 波失守。全科技生物质合成设施的桌面启动也已验证。
 
 ```bash
-python3 -m trainer.campaign --all-tech --profile runtime/serpulo-windswept-all-tech --sector windsweptIslands
-python3 -m trainer.campaign_view --all-tech --profile runtime/serpulo-biomass-desktop \
+mkdir -p runtime
+cp -a archive/data/serpulo/checkpoints/train/serpulo-windswept-study runtime/windswept-tech-review
+cp -a archive/data/serpulo/checkpoints/holdout/serpulo-biomass-validation runtime/biomass-tech-review
+python3 -m trainer.campaign --all-tech --profile runtime/windswept-tech-review --sector windsweptIslands
+python3 -m trainer.campaign_view --all-tech --profile runtime/biomass-tech-review \
   --origin ruinousShores --sector biomassFacility
 ```

@@ -16,12 +16,12 @@
 
 运行目录包含冻结的训练代码、引擎、原生检查点和哈希。每局完成后追加 `episodes.jsonl`，约每分钟原子更新 `status.json`，阶段交接写出候选参数。完成后 `result.json` 保存配对总计和逐检查点、逐科技条件的汇总。意外退出后从同一目录、原截止时间继续，已记录的局不会重跑。训练到截止时间停止派发，至多等正在仿真的任务收尾。用户服务在桌面登录会话内运行，机器重启后可以从冻结的目录手动恢复。
 
-本工作区运行目录为 `runs/serpulo-overnight-20261213`，服务为 `mindustry-serpulo-overnight-20261213`。
+本工作区运行目录为 `archive/data/serpulo/overnight/serpulo-overnight-20261213`，服务为 `mindustry-serpulo-overnight-20261213`。
 
 ```bash
 systemctl --user status mindustry-serpulo-overnight-20261213
-cat runs/serpulo-overnight-20261213/status.json
-tail -n 5 runs/serpulo-overnight-20261213/episodes.jsonl
+cat archive/data/serpulo/overnight/serpulo-overnight-20261213/status.json
+tail -n 5 archive/data/serpulo/overnight/serpulo-overnight-20261213/episodes.jsonl
 ```
 
 用同一组原生检查点另建一轮实验时，可指定新的运行目录。使用冻结代码启动，避免后续编辑影响训练。
@@ -29,13 +29,13 @@ tail -n 5 runs/serpulo-overnight-20261213/episodes.jsonl
 ```bash
 python3 -m trainer.campaign_overnight prepare --run runs/serpulo-overnight-next \
   --hours 14 --workers 12 --ticks 350000 --candidates 53 \
-  --train crateredBattleground=runtime/serpulo-validation-a \
-  --train ruinousShores=runtime/serpulo-heavy-study \
-  --train ruinousShores=runtime/serpulo-coast-study \
-  --train windsweptIslands=runtime/serpulo-windswept-study \
-  --validate biomassFacility=runtime/serpulo-biomass-validation \
-  --validate windsweptIslands=runtime/serpulo-windswept-lean \
-  --validate ruinousShores=runtime/serpulo-naval-study
+  --train crateredBattleground=archive/data/serpulo/checkpoints/train/serpulo-validation-a \
+  --train ruinousShores=archive/data/serpulo/checkpoints/train/serpulo-heavy-study \
+  --train ruinousShores=archive/data/serpulo/checkpoints/train/serpulo-coast-study \
+  --train windsweptIslands=archive/data/serpulo/checkpoints/train/serpulo-windswept-study \
+  --validate biomassFacility=archive/data/serpulo/checkpoints/holdout/serpulo-biomass-validation \
+  --validate windsweptIslands=archive/data/serpulo/checkpoints/holdout/serpulo-windswept-lean \
+  --validate ruinousShores=archive/data/serpulo/checkpoints/holdout/serpulo-naval-study
 cd runs/serpulo-overnight-next/code
 python3 -m trainer.campaign_overnight run --run ..
 ```

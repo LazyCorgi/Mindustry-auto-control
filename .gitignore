@@ -2,6 +2,7 @@
 build/
 runtime/
 runs/
+/archive/data/
 __pycache__/
 *.pyc
 .venv/
