@@ -4,12 +4,12 @@ import argparse
 import fcntl
 import json
 from pathlib import Path
-import shutil
-import subprocess
 import tempfile
 
-from .campaign import CampaignClient, DefenseOptions, LAUNCH_SUPPLIES, run_sector
-from .env import FileTransport, ROOT, java
+from game_bridge.campaign import CampaignClient
+from game_bridge.transport import ROOT, FileTransport, start_desktop
+
+from .campaign import DefenseOptions, LAUNCH_SUPPLIES, run_sector
 
 
 def main():
@@ -37,18 +37,11 @@ def main():
 
 
 def run(data, args):
-    mods = data / "mods"
-    mods.mkdir(exist_ok=True)
-    shutil.copy2(ROOT / "build/autocontrol.jar", mods)
-    directory = Path(tempfile.mkdtemp(prefix="campaign-desktop-", dir=ROOT / "runtime"))
+    runtime = ROOT / "runtime"
+    runtime.mkdir(exist_ok=True)
+    directory = Path(tempfile.mkdtemp(prefix="campaign-desktop-", dir=runtime))
     print(f"Desktop campaign log: {directory}", flush=True)
-    with (directory / "game.log").open("wb") as log:
-        process = subprocess.Popen(
-            [java(), "-Xmx2g", "-XX:ActiveProcessorCount=6", f"-Dmindustry.data.dir={data}",
-             f"-Dautocontrol.ipc={directory}", "-Dautocontrol.campaign=true",
-             "-jar", str(ROOT / ".cache/Mindustry.jar")],
-            cwd=directory, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
-        )
+    process = start_desktop(data, directory, directory / "game.log", campaign=True)
 
     def trace(observation, actions, results):
         row = {key: observation[key] for key in (

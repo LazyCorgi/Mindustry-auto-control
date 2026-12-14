@@ -10,8 +10,10 @@ from pathlib import Path
 import shutil
 import tempfile
 
-from .campaign import CampaignClient, DefenseOptions, run_sector
-from .env import LocalWorker
+from game_bridge.campaign import CampaignClient
+from game_bridge.transport import LocalWorker
+
+from .campaign import DefenseOptions, run_sector
 
 DEFAULT = DefenseOptions()
 CANDIDATES = {

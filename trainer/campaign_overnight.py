@@ -13,9 +13,11 @@ import random
 import shutil
 import time
 
-from .campaign import CampaignClient, DefenseOptions
+from game_bridge.campaign import CampaignClient
+from game_bridge.transport import ROOT, LocalWorker
+
+from .campaign import DefenseOptions
 from .campaign_eval import CANDIDATES, replicate, report, scenario_spec
-from .env import LocalWorker, ROOT
 
 
 PHASES = ("search", "refine", "holdout")
@@ -79,7 +81,8 @@ def prepare(args):
     if len(hashes) != len(set(hashes)):
         raise ValueError("Starting saves must be distinct across the training and holdout sets")
     code = directory / "code"
-    shutil.copytree(ROOT / "trainer", code / "trainer", ignore=shutil.ignore_patterns("__pycache__"))
+    for package in ("trainer", "game_bridge"):
+        shutil.copytree(ROOT / package, code / package, ignore=shutil.ignore_patterns("__pycache__"))
     (code / "build").mkdir()
     (code / ".cache").mkdir()
     shutil.copy2(ROOT / "build/autocontrol.jar", code / "build")

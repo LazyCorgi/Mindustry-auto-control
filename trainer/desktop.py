@@ -3,11 +3,11 @@
 import argparse
 import json
 from pathlib import Path
-import shutil
-import subprocess
 import tempfile
 
-from .env import SCENARIOS, Environment, FileTransport, ROOT, WAIT, java
+from game_bridge.tiny import SCENARIOS, WAIT, Environment
+from game_bridge.transport import ROOT, FileTransport, start_desktop
+
 from .run import episode, policy_for
 
 
@@ -42,18 +42,8 @@ def main():
     runtime = ROOT / "runtime"
     runtime.mkdir(exist_ok=True)
     directory = Path(tempfile.mkdtemp(prefix="desktop-", dir=runtime))
-    mods = directory / "mods"
-    mods.mkdir()
     ipc = directory / "ipc"
-    ipc.mkdir()
-    shutil.copy2(ROOT / "build/autocontrol.jar", mods)
-    with (directory / "game.log").open("wb") as log:
-        process = subprocess.Popen(
-            [java(), "-Xmx1g", "-XX:ActiveProcessorCount=4", f"-Dmindustry.data.dir={directory}",
-             f"-Dautocontrol.ipc={ipc}", "-jar", str(ROOT / ".cache/Mindustry.jar")],
-            cwd=directory, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
-            start_new_session=True,
-        )
+    process = start_desktop(directory, ipc, directory / "game.log")
     print(f"Mindustry PID {process.pid}, log {directory / 'game.log'}", flush=True)
 
     def report(action, obs, info):

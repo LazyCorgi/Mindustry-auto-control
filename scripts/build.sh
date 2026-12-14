@@ -9,6 +9,6 @@ fi
 mkdir -p build
 stage="$(mktemp -d build/.compile.XXXXXX)"
 trap 'rm -rf "$stage"' EXIT
-"$jdk/bin/javac" --release 17 -cp .cache/Mindustry.jar:.cache/server-release.jar -d "$stage" game/src/autocontrol/*.java
-"$jdk/bin/jar" --create --file "$stage/autocontrol.jar" -C "$stage" autocontrol -C game mod.json
+"$jdk/bin/javac" --release 17 -cp .cache/Mindustry.jar:.cache/server-release.jar -d "$stage" game_bridge/java/src/autocontrol/*.java
+"$jdk/bin/jar" --create --file "$stage/autocontrol.jar" -C "$stage" autocontrol -C game_bridge/java mod.json
 mv "$stage/autocontrol.jar" build/autocontrol.jar
