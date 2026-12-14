@@ -1,5 +1,7 @@
 # 进阶验收
 
+赛普罗战役的独立长程试验及候选验收见[赛普罗 14 小时训练](campaign-overnight.md)。
+
 2026 年 12 月 13 日，在 i5-14600K、32 GB RAM 和 RTX 4060 Ti 16 GB 的桌面上验证。Mindustry v160.8、JDK 17.0.19 和 Python 3.12.3。CPU 运行无界面环境、策略训练及部署；客户端使用 NVIDIA OpenGL。
 
 ## 联合建设与维修

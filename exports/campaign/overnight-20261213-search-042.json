@@ -1,0 +1,552 @@
+{
+  "variant": "search-042",
+  "parameters": {
+    "shore_battery": 20,
+    "shore_duos": 50,
+    "shore_arcs": 6,
+    "shore_walls": 34,
+    "shore_generators": 5,
+    "copper_drills": 10,
+    "late_copper_reserve": 560,
+    "shore_scatter": 10,
+    "feedback": true,
+    "copper_target": 1.45,
+    "expansion_batch": 3,
+    "power_margin": 1.45,
+    "routing_repair": true,
+    "coastal_hails": 5,
+    "midgame_duos": 30,
+    "midgame_barriers": 14,
+    "shore_barriers": 24
+  },
+  "deployment": "opt_in_only",
+  "source": {
+    "run": "serpulo-overnight-20261213",
+    "finished": 1797209842.5152063,
+    "completed": 16267,
+    "worker_errors": 0,
+    "episodes_sha256": "29fb64a8e16cfcd2aa0c34b12c8910bf547580b46d102bc76abcb51f353004cf"
+  },
+  "holdout": {
+    "paired_conditions": 558,
+    "scores": {
+      "baseline": {
+        "capture": 4,
+        "episodes": 558,
+        "wave_fraction": 0.882,
+        "score": 29.649,
+        "copper_per_second": 2.724,
+        "dry_turret_fraction": 0.089,
+        "power_shortfall_fraction": 0.703,
+        "low_copper_fraction": 0.258,
+        "blocked_drills": 6.719,
+        "blocked_factories": 0.038,
+        "copper_deficit_fraction": 0.32,
+        "core_input_per_second": {
+          "copper": 2.724,
+          "lead": 1.249,
+          "graphite": 0.087,
+          "silicon": 0.0,
+          "titanium": 0.0,
+          "metaglass": 0.0
+        }
+      },
+      "supply": {
+        "capture": 75,
+        "episodes": 558,
+        "wave_fraction": 0.922,
+        "score": 69.154,
+        "copper_per_second": 4.214,
+        "dry_turret_fraction": 0.015,
+        "power_shortfall_fraction": 0.05,
+        "low_copper_fraction": 0.072,
+        "blocked_drills": 5.689,
+        "blocked_factories": 0.056,
+        "copper_deficit_fraction": 0.058,
+        "core_input_per_second": {
+          "copper": 4.214,
+          "lead": 1.809,
+          "graphite": 0.126,
+          "silicon": 0.0,
+          "titanium": 0.0,
+          "metaglass": 0.0
+        }
+      },
+      "feedback": {
+        "capture": 98,
+        "episodes": 558,
+        "wave_fraction": 0.925,
+        "score": 74.049,
+        "copper_per_second": 4.24,
+        "dry_turret_fraction": 0.015,
+        "power_shortfall_fraction": 0.041,
+        "low_copper_fraction": 0.071,
+        "blocked_drills": 5.548,
+        "blocked_factories": 0.052,
+        "copper_deficit_fraction": 0.055,
+        "core_input_per_second": {
+          "copper": 4.24,
+          "lead": 1.821,
+          "graphite": 0.132,
+          "silicon": 0.0,
+          "titanium": 0.0,
+          "metaglass": 0.0
+        }
+      },
+      "refine-012": {
+        "capture": 55,
+        "episodes": 558,
+        "wave_fraction": 0.981,
+        "score": 68.879,
+        "copper_per_second": 4.922,
+        "dry_turret_fraction": 0.014,
+        "power_shortfall_fraction": 0.041,
+        "low_copper_fraction": 0.073,
+        "blocked_drills": 5.749,
+        "blocked_factories": 0.001,
+        "copper_deficit_fraction": 0.038,
+        "core_input_per_second": {
+          "copper": 4.922,
+          "lead": 1.351,
+          "graphite": 0.157,
+          "silicon": 0.0,
+          "titanium": 0.0,
+          "metaglass": 0.0
+        }
+      },
+      "search-042": {
+        "capture": 118,
+        "episodes": 558,
+        "wave_fraction": 0.954,
+        "score": 79.856,
+        "copper_per_second": 4.482,
+        "dry_turret_fraction": 0.014,
+        "power_shortfall_fraction": 0.012,
+        "low_copper_fraction": 0.059,
+        "blocked_drills": 5.777,
+        "blocked_factories": 0.024,
+        "copper_deficit_fraction": 0.068,
+        "core_input_per_second": {
+          "copper": 4.482,
+          "lead": 1.871,
+          "graphite": 0.115,
+          "silicon": 0.0,
+          "titanium": 0.0,
+          "metaglass": 0.0
+        }
+      },
+      "search-049": {
+        "capture": 55,
+        "episodes": 558,
+        "wave_fraction": 0.955,
+        "score": 65.595,
+        "copper_per_second": 4.12,
+        "dry_turret_fraction": 0.028,
+        "power_shortfall_fraction": 0.043,
+        "low_copper_fraction": 0.09,
+        "blocked_drills": 5.918,
+        "blocked_factories": 0.109,
+        "copper_deficit_fraction": 0.066,
+        "core_input_per_second": {
+          "copper": 4.12,
+          "lead": 1.814,
+          "graphite": 0.14,
+          "silicon": 0.0,
+          "titanium": 0.0,
+          "metaglass": 0.0
+        }
+      }
+    },
+    "paired_capture_by_checkpoint_and_mode": [
+      {
+        "scenario": "biomassFacility",
+        "all_tech": false,
+        "both": 0,
+        "candidate_only": 0,
+        "default_only": 0,
+        "neither": 93
+      },
+      {
+        "scenario": "biomassFacility",
+        "all_tech": true,
+        "both": 0,
+        "candidate_only": 0,
+        "default_only": 0,
+        "neither": 93
+      },
+      {
+        "scenario": "ruinousShores",
+        "all_tech": false,
+        "both": 16,
+        "candidate_only": 44,
+        "default_only": 8,
+        "neither": 25
+      },
+      {
+        "scenario": "ruinousShores",
+        "all_tech": true,
+        "both": 48,
+        "candidate_only": 10,
+        "default_only": 26,
+        "neither": 9
+      },
+      {
+        "scenario": "windsweptIslands",
+        "all_tech": false,
+        "both": 0,
+        "candidate_only": 0,
+        "default_only": 0,
+        "neither": 93
+      },
+      {
+        "scenario": "windsweptIslands",
+        "all_tech": true,
+        "both": 0,
+        "candidate_only": 0,
+        "default_only": 0,
+        "neither": 93
+      }
+    ]
+  },
+  "confirmation": {
+    "seed_range": [
+      900000,
+      900003
+    ],
+    "paired_conditions": 24,
+    "scores": {
+      "feedback": {
+        "capture": 5,
+        "episodes": 24,
+        "wave_fraction": 0.904,
+        "score": 75.926,
+        "copper_per_second": 4.267,
+        "dry_turret_fraction": 0.016,
+        "power_shortfall_fraction": 0.051,
+        "low_copper_fraction": 0.07,
+        "blocked_drills": 5.933,
+        "blocked_factories": 0.049,
+        "copper_deficit_fraction": 0.051,
+        "core_input_per_second": {
+          "copper": 4.267,
+          "lead": 1.886,
+          "graphite": 0.124,
+          "silicon": 0.0,
+          "titanium": 0.0,
+          "metaglass": 0.0
+        }
+      },
+      "search-042": {
+        "capture": 5,
+        "episodes": 24,
+        "wave_fraction": 0.944,
+        "score": 78.956,
+        "copper_per_second": 4.496,
+        "dry_turret_fraction": 0.016,
+        "power_shortfall_fraction": 0.02,
+        "low_copper_fraction": 0.06,
+        "blocked_drills": 5.437,
+        "blocked_factories": 0.021,
+        "copper_deficit_fraction": 0.069,
+        "core_input_per_second": {
+          "copper": 4.496,
+          "lead": 1.921,
+          "graphite": 0.109,
+          "silicon": 0.0,
+          "titanium": 0.0,
+          "metaglass": 0.0
+        }
+      }
+    },
+    "by_checkpoint_and_technology": [
+      {
+        "scenario": "biomassFacility",
+        "all_tech": false,
+        "variant": "feedback",
+        "capture": 0,
+        "episodes": 4,
+        "wave_fraction": 0.775,
+        "score": 52.537,
+        "copper_per_second": 3.874,
+        "dry_turret_fraction": 0.028,
+        "power_shortfall_fraction": 0.004,
+        "low_copper_fraction": 0.101,
+        "blocked_drills": 3.592,
+        "blocked_factories": 0.177,
+        "copper_deficit_fraction": 0.046,
+        "core_input_per_second": {
+          "copper": 3.874,
+          "lead": 2.384,
+          "graphite": 0.082,
+          "silicon": 0.0,
+          "titanium": 0.0,
+          "metaglass": 0.0
+        }
+      },
+      {
+        "scenario": "biomassFacility",
+        "all_tech": false,
+        "variant": "search-042",
+        "capture": 0,
+        "episodes": 4,
+        "wave_fraction": 0.85,
+        "score": 58.893,
+        "copper_per_second": 4.17,
+        "dry_turret_fraction": 0.037,
+        "power_shortfall_fraction": 0.0,
+        "low_copper_fraction": 0.079,
+        "blocked_drills": 3.079,
+        "blocked_factories": 0.0,
+        "copper_deficit_fraction": 0.11,
+        "core_input_per_second": {
+          "copper": 4.17,
+          "lead": 2.492,
+          "graphite": 0.082,
+          "silicon": 0.0,
+          "titanium": 0.0,
+          "metaglass": 0.0
+        }
+      },
+      {
+        "scenario": "biomassFacility",
+        "all_tech": true,
+        "variant": "feedback",
+        "capture": 0,
+        "episodes": 4,
+        "wave_fraction": 0.8,
+        "score": 57.453,
+        "copper_per_second": 4.061,
+        "dry_turret_fraction": 0.016,
+        "power_shortfall_fraction": 0.0,
+        "low_copper_fraction": 0.109,
+        "blocked_drills": 2.806,
+        "blocked_factories": 0.023,
+        "copper_deficit_fraction": 0.046,
+        "core_input_per_second": {
+          "copper": 4.061,
+          "lead": 2.49,
+          "graphite": 0.103,
+          "silicon": 0.0,
+          "titanium": 0.0,
+          "metaglass": 0.0
+        }
+      },
+      {
+        "scenario": "biomassFacility",
+        "all_tech": true,
+        "variant": "search-042",
+        "capture": 0,
+        "episodes": 4,
+        "wave_fraction": 0.825,
+        "score": 58.295,
+        "copper_per_second": 4.277,
+        "dry_turret_fraction": 0.041,
+        "power_shortfall_fraction": 0.01,
+        "low_copper_fraction": 0.083,
+        "blocked_drills": 2.942,
+        "blocked_factories": 0.0,
+        "copper_deficit_fraction": 0.113,
+        "core_input_per_second": {
+          "copper": 4.277,
+          "lead": 2.508,
+          "graphite": 0.08,
+          "silicon": 0.0,
+          "titanium": 0.0,
+          "metaglass": 0.0
+        }
+      },
+      {
+        "scenario": "ruinousShores",
+        "all_tech": false,
+        "variant": "feedback",
+        "capture": 2,
+        "episodes": 4,
+        "wave_fraction": 0.992,
+        "score": 99.068,
+        "copper_per_second": 2.692,
+        "dry_turret_fraction": 0.027,
+        "power_shortfall_fraction": 0.078,
+        "low_copper_fraction": 0.065,
+        "blocked_drills": 6.686,
+        "blocked_factories": 0.063,
+        "copper_deficit_fraction": 0.115,
+        "core_input_per_second": {
+          "copper": 2.692,
+          "lead": 1.379,
+          "graphite": 0.142,
+          "silicon": 0.0,
+          "titanium": 0.0,
+          "metaglass": 0.0
+        }
+      },
+      {
+        "scenario": "ruinousShores",
+        "all_tech": false,
+        "variant": "search-042",
+        "capture": 1,
+        "episodes": 4,
+        "wave_fraction": 1.0,
+        "score": 74.247,
+        "copper_per_second": 2.834,
+        "dry_turret_fraction": 0.013,
+        "power_shortfall_fraction": 0.039,
+        "low_copper_fraction": 0.051,
+        "blocked_drills": 6.899,
+        "blocked_factories": 0.0,
+        "copper_deficit_fraction": 0.093,
+        "core_input_per_second": {
+          "copper": 2.834,
+          "lead": 1.249,
+          "graphite": 0.119,
+          "silicon": 0.0,
+          "titanium": 0.0,
+          "metaglass": 0.0
+        }
+      },
+      {
+        "scenario": "ruinousShores",
+        "all_tech": true,
+        "variant": "feedback",
+        "capture": 3,
+        "episodes": 4,
+        "wave_fraction": 1.0,
+        "score": 126.222,
+        "copper_per_second": 3.085,
+        "dry_turret_fraction": 0.021,
+        "power_shortfall_fraction": 0.096,
+        "low_copper_fraction": 0.037,
+        "blocked_drills": 10.196,
+        "blocked_factories": 0.0,
+        "copper_deficit_fraction": 0.066,
+        "core_input_per_second": {
+          "copper": 3.085,
+          "lead": 1.646,
+          "graphite": 0.114,
+          "silicon": 0.0,
+          "titanium": 0.0,
+          "metaglass": 0.0
+        }
+      },
+      {
+        "scenario": "ruinousShores",
+        "all_tech": true,
+        "variant": "search-042",
+        "capture": 4,
+        "episodes": 4,
+        "wave_fraction": 1.0,
+        "score": 151.859,
+        "copper_per_second": 3.028,
+        "dry_turret_fraction": 0.006,
+        "power_shortfall_fraction": 0.042,
+        "low_copper_fraction": 0.045,
+        "blocked_drills": 9.139,
+        "blocked_factories": 0.0,
+        "copper_deficit_fraction": 0.07,
+        "core_input_per_second": {
+          "copper": 3.028,
+          "lead": 1.639,
+          "graphite": 0.099,
+          "silicon": 0.0,
+          "titanium": 0.0,
+          "metaglass": 0.0
+        }
+      },
+      {
+        "scenario": "windsweptIslands",
+        "all_tech": false,
+        "variant": "feedback",
+        "capture": 0,
+        "episodes": 4,
+        "wave_fraction": 0.933,
+        "score": 60.233,
+        "copper_per_second": 5.929,
+        "dry_turret_fraction": 0.001,
+        "power_shortfall_fraction": 0.053,
+        "low_copper_fraction": 0.055,
+        "blocked_drills": 6.332,
+        "blocked_factories": 0.0,
+        "copper_deficit_fraction": 0.015,
+        "core_input_per_second": {
+          "copper": 5.929,
+          "lead": 1.702,
+          "graphite": 0.163,
+          "silicon": 0.0,
+          "titanium": 0.0,
+          "metaglass": 0.0
+        }
+      },
+      {
+        "scenario": "windsweptIslands",
+        "all_tech": false,
+        "variant": "search-042",
+        "capture": 0,
+        "episodes": 4,
+        "wave_fraction": 0.992,
+        "score": 64.773,
+        "copper_per_second": 6.389,
+        "dry_turret_fraction": 0.001,
+        "power_shortfall_fraction": 0.027,
+        "low_copper_fraction": 0.049,
+        "blocked_drills": 5.38,
+        "blocked_factories": 0.006,
+        "copper_deficit_fraction": 0.014,
+        "core_input_per_second": {
+          "copper": 6.389,
+          "lead": 1.814,
+          "graphite": 0.143,
+          "silicon": 0.0,
+          "titanium": 0.0,
+          "metaglass": 0.0
+        }
+      },
+      {
+        "scenario": "windsweptIslands",
+        "all_tech": true,
+        "variant": "feedback",
+        "capture": 0,
+        "episodes": 4,
+        "wave_fraction": 0.925,
+        "score": 60.043,
+        "copper_per_second": 5.96,
+        "dry_turret_fraction": 0.003,
+        "power_shortfall_fraction": 0.073,
+        "low_copper_fraction": 0.053,
+        "blocked_drills": 5.987,
+        "blocked_factories": 0.033,
+        "copper_deficit_fraction": 0.015,
+        "core_input_per_second": {
+          "copper": 5.96,
+          "lead": 1.716,
+          "graphite": 0.14,
+          "silicon": 0.0,
+          "titanium": 0.0,
+          "metaglass": 0.0
+        }
+      },
+      {
+        "scenario": "windsweptIslands",
+        "all_tech": true,
+        "variant": "search-042",
+        "capture": 0,
+        "episodes": 4,
+        "wave_fraction": 1.0,
+        "score": 65.672,
+        "copper_per_second": 6.275,
+        "dry_turret_fraction": 0.001,
+        "power_shortfall_fraction": 0.001,
+        "low_copper_fraction": 0.05,
+        "blocked_drills": 5.184,
+        "blocked_factories": 0.121,
+        "copper_deficit_fraction": 0.014,
+        "core_input_per_second": {
+          "copper": 6.275,
+          "lead": 1.822,
+          "graphite": 0.129,
+          "silicon": 0.0,
+          "titanium": 0.0,
+          "metaglass": 0.0
+        }
+      }
+    ]
+  }
+}
