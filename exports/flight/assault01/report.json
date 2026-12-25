@@ -1,0 +1,130 @@
+{
+  "test/extractionOutpost": {
+    "episodes": 24,
+    "errors": 0,
+    "captured": 9,
+    "cores": 44,
+    "damaged": 24,
+    "max_kills": 668
+  },
+  "test/fungalPass": {
+    "episodes": 24,
+    "errors": 0,
+    "captured": 24,
+    "cores": 48,
+    "damaged": 24,
+    "max_kills": 114
+  },
+  "test/overgrowth": {
+    "episodes": 24,
+    "errors": 0,
+    "captured": 12,
+    "cores": 12,
+    "damaged": 24,
+    "max_kills": 406
+  },
+  "test/perilousHarbor": {
+    "episodes": 24,
+    "errors": 0,
+    "captured": 6,
+    "cores": 42,
+    "damaged": 24,
+    "max_kills": 348
+  },
+  "train/extractionOutpost": {
+    "episodes": 128,
+    "errors": 0,
+    "captured": 58,
+    "cores": 290,
+    "damaged": 128,
+    "max_kills": 662
+  },
+  "train/fungalPass": {
+    "episodes": 128,
+    "errors": 0,
+    "captured": 128,
+    "cores": 256,
+    "damaged": 128,
+    "max_kills": 76
+  },
+  "train/overgrowth": {
+    "episodes": 128,
+    "errors": 0,
+    "captured": 61,
+    "cores": 61,
+    "damaged": 99,
+    "max_kills": 486
+  },
+  "train/perilousHarbor": {
+    "episodes": 128,
+    "errors": 0,
+    "captured": 42,
+    "cores": 259,
+    "damaged": 128,
+    "max_kills": 457
+  },
+  "validation/extractionOutpost": {
+    "episodes": 18,
+    "errors": 0,
+    "captured": 10,
+    "cores": 36,
+    "damaged": 18,
+    "max_kills": 482
+  },
+  "validation/fungalPass": {
+    "episodes": 18,
+    "errors": 0,
+    "captured": 18,
+    "cores": 36,
+    "damaged": 18,
+    "max_kills": 76
+  },
+  "validation/overgrowth": {
+    "episodes": 18,
+    "errors": 0,
+    "captured": 8,
+    "cores": 8,
+    "damaged": 18,
+    "max_kills": 394
+  },
+  "validation/perilousHarbor": {
+    "episodes": 18,
+    "errors": 0,
+    "captured": 5,
+    "cores": 35,
+    "damaged": 18,
+    "max_kills": 399
+  },
+  "paired/extractionOutpost": {
+    "complete": 12,
+    "incomplete": 0,
+    "baseline": 0,
+    "selected": 9,
+    "gains": 9,
+    "losses": 0
+  },
+  "paired/perilousHarbor": {
+    "complete": 12,
+    "incomplete": 0,
+    "baseline": 0,
+    "selected": 6,
+    "gains": 6,
+    "losses": 0
+  },
+  "paired/overgrowth": {
+    "complete": 12,
+    "incomplete": 0,
+    "baseline": 3,
+    "selected": 9,
+    "gains": 7,
+    "losses": 1
+  },
+  "paired/fungalPass": {
+    "complete": 12,
+    "incomplete": 0,
+    "baseline": 12,
+    "selected": 12,
+    "gains": 0,
+    "losses": 0
+  }
+}

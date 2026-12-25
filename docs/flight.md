@@ -31,3 +31,27 @@ python3 -m flight.report runs/trial2/data
 ```
 
 使用空目录冻结代码。中断后在原 code 目录重跑同一命令。每代 JSON 文件原子替换。01 从 state.json 恢复并沿用原截止时间，02 读取已完成的代，重算父代。保留运行目录中的 sha256sum 用于核验。两组原始数据在 runs/flight01/data 和 runs/assault01/data。训练期间的 leaders 或 parents 只用于诊断。
+
+## 12 月 26 日阶段结果
+
+实验 02 用提交 63cb97e 对应的控制器完成 512 局训练、72 局验证、96 局测试。每个测试种子 930000–930011 都对照同一精炼基线（14 架直飞，无额外炮塔）。下表中每格为 12 局中的占领数。每个模型只在对应地图部署。
+
+| 地图 | 基准 | 选定 | 出击阈值 | 额外气旋 | 侧向偏移 |
+|---|---:|---:|---:|---:|---:|
+| extractionOutpost | 0 | 9 | 12 | 1 | 0.1 |
+| perilousHarbor | 0 | 6 | 12 | 3 | -0.7 |
+| overgrowth | 3 | 9 | 22 | 1 | 0.6 |
+| fungalPass | 12 | 12 | 5 | 0 | 0.3 |
+| 合计 | 15 | 36 | | | |
+
+[参数](../exports/flight/assault01/policy.json) · [汇总](../exports/flight/assault01/report.json) · [全部代与对局](../exports/flight/assault01.jsonl)。在 Overgrowth，旧版选择第二座气旋的位置会堵住重构厂，已在后续版本修复。种子 1、12 架、3 座气旋的定点测试中，24500 tick 内出击数由 0 变为 12。此修复未回填到上表。
+
+```bash
+python3 -m flight.replay --sector extractionOutpost --seed 950000
+python3 -m flight.replay --verify runs/recheck --seed 950000 --repeats 12
+python3 -m flight.report runs/recheck
+```
+
+[终端路线迁移试验](../exports/flight/transfer01.jsonl) 用 16 和 22 两种出击阈值，比较直飞、实验 01 第 47 代南线、早期有建筑摧毁记录的北线及远西侧迂回。普通和毁灭各一个种子，单局上限 62000 tick。16 局均未伤到核心。毁灭 22 架时，南线摧毁 77 座建筑，直飞 0 座，北线最近约 25 格。路线只用于初始化后续搜索。
+
+实验 03 在终端增加紧贴坩埚的沙矿爆破钻头，将钛装载量从 6000 提高到 6500，低产时派出剩余部队。每代六个候选，单局最多 72000 tick。南北两线初始化，变异航点、出击阈值和防御数量。只有靠近的第一座核心有专门路线，第二座暂用直接进攻。最后 15% 时间固定参数，在毁灭难度按新种子与同等物资、相同经济设施、22 架直飞的策略配对。运行命令为 `python3 -m flight.terminal runs/new-terminal --workers 6 --hours 13.5`。
