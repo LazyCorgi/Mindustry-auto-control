@@ -2,9 +2,9 @@
 
 import unittest
 
-from trainer.dispatch import Dispatcher, strategy
-from trainer.env import Environment, LocalWorker, WAIT
-from trainer.run import episode, policy_for
+from archive.legacy.trainer.dispatch import Dispatcher, strategy
+from archive.legacy.trainer.env import Environment, LocalWorker, WAIT
+from archive.legacy.trainer.run import episode, policy_for
 
 
 class Combat(unittest.TestCase):

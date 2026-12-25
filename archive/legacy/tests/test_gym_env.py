@@ -3,7 +3,7 @@
 import importlib.util
 import unittest
 
-from trainer.env import legal_actions
+from archive.legacy.trainer.env import legal_actions
 
 HAS_GYMNASIUM = importlib.util.find_spec("gymnasium") is not None
 
@@ -12,7 +12,7 @@ HAS_GYMNASIUM = importlib.util.find_spec("gymnasium") is not None
 class GymEnvironment(unittest.TestCase):
     def test_checker_and_discrete_action_roundtrip(self):
         from gymnasium.utils.env_checker import check_env
-        from trainer.gym_env import CONSTRUCTION_SCENES, MindustryConstructionEnv
+        from archive.legacy.trainer.gym_env import CONSTRUCTION_SCENES, MindustryConstructionEnv
 
         env = MindustryConstructionEnv("RepairTiny")
         self.addCleanup(env.close)

@@ -3,9 +3,9 @@
 import unittest
 from unittest.mock import Mock
 
-from trainer.campaign import SectorBoard
-from trainer.campaign_eval import score
-from trainer.campaign_service import CampaignMonitor
+from archive.legacy.trainer.campaign import SectorBoard
+from archive.legacy.trainer.campaign_eval import score
+from archive.legacy.trainer.campaign_service import CampaignMonitor
 
 
 def state(tick, stock, delivered, guns=(), networks=()):

@@ -2,9 +2,9 @@
 
 import unittest
 
-from trainer.env import Environment, LocalWorker, WAIT, place
-from trainer.planner import Planner
-from trainer.run import episode
+from archive.legacy.trainer.env import Environment, LocalWorker, WAIT, place
+from archive.legacy.trainer.planner import Planner
+from archive.legacy.trainer.run import episode
 
 
 class Repair(unittest.TestCase):

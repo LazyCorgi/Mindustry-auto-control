@@ -313,6 +313,19 @@ final class Campaign {
         int x = command.getInt("x", -1), y = command.getInt("y", -1);
         Tile tile = world.tile(x, y);
         if (tile == null || !world.isInMapArea(x, y)) return "outside-area";
+        if (training && kind.equals("LINK")) {
+            Building from = tile.build;
+            Building to = world.build(command.getInt("to_x", -1), command.getInt("to_y", -1));
+            if (from == null || to == null || from == to || from.team != pilot.team() ||
+                    to.team != pilot.team() || from.block != to.block) return "invalid-link";
+            if (from.block instanceof mindustry.world.blocks.distribution.MassDriver driver) {
+                if (!from.within(to, driver.range)) return "link-out-of-range";
+            } else if (from.block instanceof mindustry.world.blocks.distribution.ItemBridge bridge) {
+                if (!bridge.linkValid(from.tile, to.tile)) return "invalid-bridge";
+            } else return "unsupported-link";
+            from.configure(to.pos());
+            return "linked";
+        }
         if (kind.equals("CONFIG")) {
             Building b = tile.build;
             if (b == null || b.team != pilot.team()) return "invalid-building";
@@ -479,7 +492,7 @@ final class Campaign {
             if (tile.block() == block && tile.build != null && tile.team() == unit.team &&
                     (!block.rotate || tile.build.rotation == active.rotation)) {
                 finish("built-" + block.name, true);
-            } else if (elapsed - started > (training ? 3600 : 800)) {
+            } else if (elapsed - started > (training ? 12000 : 800)) {
                 finish("build-timeout-" + block.name, false);
             } else {
                 float range = unit.type.buildRange;
@@ -665,11 +678,19 @@ final class Campaign {
                     .put("max_health", building.maxHealth);
                 if (building.block == Blocks.unloader || building.block == Blocks.airFactory ||
                         building.block == Blocks.additiveReconstructor || building.block == Blocks.multiplicativeReconstructor ||
-                        building.block == Blocks.overdriveDome || building.block == Blocks.rtgGenerator) {
+                        building.block == Blocks.overdriveDome || building.block == Blocks.rtgGenerator ||
+                        building.block == Blocks.exponentialReconstructor || building.block == Blocks.cryofluidMixer) {
                     Jval items = Jval.newObject();
                     if (building.items != null) building.items.each((item, n) -> items.put(item.name,n));
+                    if (building.liquids != null) entry.put("cryo",building.liquids.get(mindustry.content.Liquids.cryofluid));
+                    if (building instanceof mindustry.world.blocks.units.Reconstructor.ReconstructorBuild recon)
+                        entry.put("progress", recon.progress());
                     entry.put("inventory",items).put("config",String.valueOf(building.config()))
                         .put("efficiency",building.efficiency);
+                }
+                if (training && team == state.rules.defaultTeam &&
+                        (building.block == Blocks.massDriver || building.block == Blocks.phaseConveyor)) {
+                    entry.put("buffered", building.items.total());
                 }
                 if (building instanceof TurretBuild t) {
                     entry.put("ammo", t.totalAmmo).put("shots", t.totalShots);

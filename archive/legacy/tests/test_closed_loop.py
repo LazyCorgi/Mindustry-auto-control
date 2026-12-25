@@ -3,8 +3,8 @@
 import time
 import unittest
 
-from trainer.env import Environment, LocalWorker, WAIT, legal_actions, place
-from trainer.run import episode, policy_for
+from archive.legacy.trainer.env import Environment, LocalWorker, WAIT, legal_actions, place
+from archive.legacy.trainer.run import episode, policy_for
 
 
 class ClosedLoop(unittest.TestCase):

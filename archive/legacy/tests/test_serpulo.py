@@ -4,8 +4,8 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from trainer.campaign import CampaignClient, SectorBoard, build
-from trainer.env import LocalWorker
+from archive.legacy.trainer.campaign import CampaignClient, SectorBoard, build
+from archive.legacy.trainer.env import LocalWorker
 
 
 class SerpuloCampaign(unittest.TestCase):

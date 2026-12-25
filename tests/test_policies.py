@@ -1,0 +1,46 @@
+import json
+from pathlib import Path
+from random import Random
+from tempfile import TemporaryDirectory
+import unittest
+
+from flight.replay import DEFAULT
+from flight.sequence import initial, mutate
+from flight.report import summarize
+from flight.assault import assault
+
+
+class PolicyTests(unittest.TestCase):
+    def test_plan_covers_all_cores_without_changing_parent(self):
+        parent = initial(dict(size=12, guns=3, bend=0.2), 3)
+        rng = Random(127)
+        original = json.dumps(parent)
+        for _ in range(80):
+            plan = mutate(rng, parent)["plan"]
+            self.assertEqual(sorted(s["rank"] for s in plan), [0, 1, 2])
+        self.assertEqual(json.dumps(parent), original)
+
+    def test_published_counts_from_episodes(self):
+        path = DEFAULT.parent.parent / "assault01.jsonl"
+        with TemporaryDirectory() as folder:
+            for i, line in enumerate(path.read_text().splitlines()):
+                (Path(folder) / f"{i}.json").write_text(line)
+            actual = summarize(Path(folder))
+        self.assertEqual(actual, json.loads((DEFAULT.parent / "report.json").read_text()))
+
+    def test_pair_requires_matching_seed(self):
+        with TemporaryDirectory() as folder:
+            rows = [dict(seed=i, difficulty="eradication", error="failed") for i in range(2)]
+            (Path(folder) / "0.json").write_text(
+                json.dumps(dict(stage="test", sector="a", results=rows))
+            )
+            with self.assertRaises(ValueError):
+                summarize(Path(folder))
+
+    def test_fungal_pass_native_capture(self):
+        policy = json.loads(DEFAULT.read_text())["fungalPass"]
+        result = assault("fungalPass", 950000, **policy)
+        self.assertTrue(result["captured"], result)
+        self.assertEqual(result["cores"], 2)
+        self.assertFalse(result["lost"])
+        self.assertGreater(result["sent"], 0)
