@@ -323,6 +323,9 @@ final class Campaign {
                 if (type == null || !type.unlockedNowHost() || !plans.contains(plan -> plan.unit == type))
                     return "invalid-plan";
                 factory.configure(type);
+            } else if (b.block == Blocks.microProcessor && training) {
+                if (name.length() > 2048) return "program-too-long";
+                b.configure(mindustry.world.blocks.logic.LogicBlock.compress(name, new arc.struct.Seq<>()));
             } else if (b.block == Blocks.unloader) {
                 Item item = content.getByName(ContentType.item, name);
                 if (item == null) return "invalid-item";
@@ -343,6 +346,14 @@ final class Campaign {
             return "commanded";
         }
         switch (kind) {
+            case "BREAK" -> {
+                if (!training || tile.build == null || tile.team() != pilot.team() ||
+                        tile.build instanceof CoreBuild || !Build.validBreak(pilot.team(), x, y))
+                    return "invalid-break";
+                tile = tile.build.tile;
+                if (!pendingTiles.add(tile.pos())) return "already-queued";
+                queue.add(new Order(kind, tile, null, tile.block(), null, 0, 0));
+            }
             case "BUILD" -> {
                 Block block = content.getByName(ContentType.block, command.getString("block", ""));
                 int rotation = command.getInt("rotation", 0);
@@ -351,7 +362,9 @@ final class Campaign {
                     return "invalid-place";
                 }
                 if (!pendingTiles.add(tile.pos())) return "already-queued";
-                queue.add(new Order(kind, tile, null, block, null, rotation, 0));
+                Item filter = block == Blocks.unloader
+                    ? content.getByName(ContentType.item, command.getString("filter", "")) : null;
+                queue.add(new Order(kind, tile, null, block, filter, rotation, 0));
             }
             case "LOAD" -> {
                 Item ammo = content.getByName(ContentType.item, command.getString("item", ""));
@@ -406,6 +419,7 @@ final class Campaign {
     private void finish(String result, boolean successful) {
         lastResult = result;
         if (active.kind.equals("LOAD") || active.kind.equals("HAUL")) pendingCargo.remove(active.tile.pos());
+        if (active.kind.equals("BREAK")) pendingTiles.remove(active.tile.pos());
         if (active.kind.equals("BUILD")) {
             pendingTiles.remove(active.tile.pos());
             if (successful) built++;
@@ -437,6 +451,13 @@ final class Campaign {
         Tile tile = active.tile;
         if (active.kind.equals("LOAD") || active.kind.equals("HAUL")) {
             supply(unit, core, tile);
+        } else if (active.kind.equals("BREAK")) {
+            if (tile.block() == Blocks.air) finish("cleared", true);
+            else if (elapsed - started > 3600 || tile.team() != unit.team || tile.build instanceof CoreBuild)
+                finish("break-failed", false);
+            else if (!unit.within(tile.worldx(), tile.worldy(), unit.type.buildRange - 16f))
+                move(unit, tile.worldx(), tile.worldy());
+            else if (unit.plans().isEmpty()) unit.addBuild(new BuildPlan(tile.x, tile.y));
         } else if (active.kind.equals("GATHER")) {
             Item item = tile.drop();
             if (elapsed - started > 9000 || item == null || !unit.validMine(tile, false)) {
@@ -458,7 +479,7 @@ final class Campaign {
             if (tile.block() == block && tile.build != null && tile.team() == unit.team &&
                     (!block.rotate || tile.build.rotation == active.rotation)) {
                 finish("built-" + block.name, true);
-            } else if (elapsed - started > 800) {
+            } else if (elapsed - started > (training ? 3600 : 800)) {
                 finish("build-timeout-" + block.name, false);
             } else {
                 float range = unit.type.buildRange;
@@ -478,7 +499,7 @@ final class Campaign {
                             return;
                         }
                     }
-                    buildingPlan = new BuildPlan(tile.x, tile.y, active.rotation, block);
+                    buildingPlan = new BuildPlan(tile.x, tile.y, active.rotation, block, active.ammo);
                     unit.addBuild(buildingPlan);
                 }
             }
@@ -628,7 +649,7 @@ final class Campaign {
         for (Unit u : Groups.unit) {
             if (u.team == state.rules.defaultTeam && u.isCommandable())
                 squad.add(Jval.newObject().put("id",u.id).put("type",u.type.name)
-                    .put("x",u.x / tilesize).put("y",u.y / tilesize).put("hp",u.health));
+                    .put("x",u.x / tilesize).put("y",u.y / tilesize).put("hp",u.health).put("cargo",u.stack.amount));
         }
         Set<PowerGraph> graphs = new HashSet<>();
         if (core != null) for (Item item : content.items()) {
@@ -643,7 +664,8 @@ final class Campaign {
                     .put("rotation", building.rotation).put("health", building.health).put("team", building.team.id)
                     .put("max_health", building.maxHealth);
                 if (building.block == Blocks.unloader || building.block == Blocks.airFactory ||
-                        building.block == Blocks.additiveReconstructor) {
+                        building.block == Blocks.additiveReconstructor || building.block == Blocks.multiplicativeReconstructor ||
+                        building.block == Blocks.overdriveDome || building.block == Blocks.rtgGenerator) {
                     Jval items = Jval.newObject();
                     if (building.items != null) building.items.each((item, n) -> items.put(item.name,n));
                     entry.put("inventory",items).put("config",String.valueOf(building.config()))

@@ -1,5 +1,9 @@
 # Mindustry 自动控制
 
+当前开发入口见 [赛普罗原生进攻训练](docs/flight.md)。运行 `bash scripts/bootstrap.sh` 后，用 `python3 -m flight.assault fungalPass --seed 2 --size 14` 启动独立的毁灭难度进攻练习。默认全科技、预设发射物资、RTS 进攻 AI 开启。
+
+## 历史实验
+
 在 Mindustry v160.8 的小型场景中自动规划和建设产线，恢复被破坏的物流，协调生产与炮塔供弹，并调度机动小队。游戏引擎负责原生施工、扣料、物资运输、加工、炮塔射击和单位武器。仓库中的 CPU 策略包可以直接加载。
 
 ## 游戏操作脚手架

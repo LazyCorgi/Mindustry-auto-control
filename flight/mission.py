@@ -3,9 +3,9 @@ from game_bridge.transport import LocalWorker
 
 CARGO = dict.fromkeys('copper lead silicon graphite titanium thorium plastanium surge-alloy metaglass phase-fabric blast-compound pyratite coal'.split(), 6000)
 
-def launch(worker, difficulty='eradication', sector='planetaryTerminal'):
+def launch(worker, difficulty='eradication', sector='planetaryTerminal', refine=False):
     client = CampaignClient(worker, all_tech=True)
-    frame = client.request('exercise', sector=sector, difficulty=difficulty, supplies=CARGO)
+    frame = client.request('exercise', sector=sector, difficulty=difficulty, supplies=dict(CARGO, sand=6500) if refine else CARGO)
     return client, frame
 
 if __name__ == '__main__':

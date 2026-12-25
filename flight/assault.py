@@ -1,0 +1,92 @@
+"""Repeated native attacks. A destroyed objective never substitutes for capture."""
+from math import dist
+from .base import prepare, configure, LOAD_PROGRAM
+from .defense import emplacements, service
+from .mission import LocalWorker, launch
+from .raid import xy, cores
+
+
+def assault(sector, seed, size, difficulty='eradication', routes=None, limit=48000, report=None, refine=True, guns=0, bend=0):
+    with LocalWorker(campaign=True,campaign_seed=seed) as worker:
+        client, frame = launch(worker,difficulty,sector,refine)
+        o = frame['observation']
+        if not o['attack'] or not o['rts']:
+            raise ValueError('RTS attack map required')
+        origin = xy(o['core'])
+        initial = cores(o)
+        clear,builds,configs = prepare(frame,refine)
+        proc = builds[-1]
+        turrets = emplacements(frame,builds,guns)
+        opening = []
+        for gun in turrets:
+            opening.extend((gun,dict(kind='LOAD',x=gun['x'],y=gun['y'],item='surge-alloy')))
+        builds = opening + builds
+        actions = clear or builds
+        clearing = bool(clear)
+        programmed = False
+        issued = set()
+        waves = []
+        last_target = None
+        low = initial.copy()
+        while o['tick'] < limit and not (o['lost'] or o['captured']):
+            r = client.request('step',actions=actions,ticks=min(180 if issued else 480,limit-o['tick']))
+            invalid = [(a,v) for a,v in zip(actions,r['results']) if v not in ('queued','configured','commanded')]
+            if invalid:
+                raise ValueError(invalid)
+            o = r['observation']
+            targets = cores(o)
+            low = {p:min(v,targets.get(p,0)) for p,v in low.items()}
+            if o['lost'] or o['captured']:
+                break
+            if clearing:
+                clearing = o['queue']>0
+                actions = [] if clearing else builds
+                continue
+            actions = configure(o,configs)
+            if not programmed and o['queue']==0:
+                if o['skipped']:
+                    raise ValueError(('incomplete base',o['skipped']))
+                programmed=True
+                actions.append(dict(kind='CONFIG',x=proc['x'],y=proc['y'],value=LOAD_PROGRAM))
+            actions.extend(service(o,turrets))
+            ready = {u['id'] for u in o['units'] if u['type']=='zenith' and u['cargo']}
+            active = ready & issued
+            fresh = ready-issued
+            if report:
+                report(o)
+            if not targets:
+                continue
+            target = min(targets,key=lambda p:dist(origin,p))
+            if len(fresh)>=size or (fresh and o['stock']['silicon']<10) or (active and target!=last_target):
+                ids = sorted(ready)
+                path = (routes or {}).get(target,[]) if target==last_target or not active else []
+                if bend and not path and not active:
+                    dx,dy = target[0]-origin[0],target[1]-origin[1]
+                    mid = (round(origin[0]+dx*0.55-dy*bend),round(origin[1]+dy*0.55+dx*bend))
+                    terrain = frame['map']['terrain']
+                    path = [(max(1,min(mid[0],len(terrain[0])-2)),max(1,min(mid[1],len(terrain)-2)))]
+                for i,(x,y) in enumerate([*path,target]):
+                    actions.append(dict(kind='MOVE',ids=ids,x=x,y=y,append=i>0))
+                issued.update(ids)
+                last_target = target
+                waves.append([o['tick'],target,len(ids)])
+            if not refine and not ready and o['stock']['silicon']<10 and not active and issued and o['tick']>waves[-1][0]+4200:
+                break
+        return dict(sector=sector,seed=seed,difficulty=difficulty,size=size,waves=waves,
+                    captured=o['captured'],lost=o['lost'],tick=o['tick'],built=o['built'],
+                    silicon_received=o['received'].get('silicon',0),refine=refine,
+                    guns=guns,bend=bend,cleared=len(clear),
+                    kills=len(o['destroyed']),cores=len(initial)-len(cores(o)),
+                    damage=sum(1-low[p]/v for p,v in initial.items()),sent=len(issued),
+                    remaining=o['stock'].get('silicon',0),deaths=len(o['casualties']))
+
+
+if __name__=='__main__':
+    import argparse,json
+    p=argparse.ArgumentParser()
+    p.add_argument('sector')
+    p.add_argument('--seed',type=int,default=1)
+    p.add_argument('--size',type=int,default=10)
+    p.add_argument('--guns',type=int,default=0)
+    p.add_argument('--bend',type=float,default=0)
+    print(json.dumps(assault(**vars(p.parse_args()))))
