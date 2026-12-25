@@ -59,13 +59,24 @@ final class Campaign {
     private int serviceCopper, readyGuns, itemGuns, stressedGrids;
     private float nextServiceCheck, shownCopperRate;
     private String lastResult = "";
-    boolean captured;
+    boolean captured, training;
+    private final Jval casualties = Jval.newArray(), destroyed = Jval.newArray();
 
     Campaign(boolean realtime) {
         this.realtime = realtime;
         if (Core.assets == null) Core.assets = new AssetManager();
         saves = headless ? new Saves() : control.saves;
         if (headless) saves.load();
+        Events.on(UnitDestroyEvent.class, e -> {
+            Unit u = e.unit;
+            if (training && u.team == state.rules.defaultTeam)
+                casualties.add(Jval.newObject().put("id", u.id).put("x", u.x / tilesize)
+                    .put("y", u.y / tilesize).put("tick", (int)state.tick));
+        });
+        Events.on(BlockDestroyEvent.class, e -> {
+            if (training && e.tile.team() == state.rules.waveTeam)
+                destroyed.add(point(e.tile).put("block", e.tile.block().name));
+        });
         Events.on(SectorCaptureEvent.class, event -> {
             if (event.sector == sector) captured = true;
         });
@@ -94,19 +105,32 @@ final class Campaign {
     }
 
     String open(String name, Jval supplies) {
+        return open(name, supplies, null);
+    }
+
+    String open(String name, Jval supplies, String difficulty) {
+        boolean exercise = difficulty != null;
+        if (exercise && (!headless || sector != null)) return "fresh-headless-worker-required";
         SectorPreset preset = preset(name);
         if (preset == null) return "unknown-serpulo-sector";
         Sector target = preset.sector;
         if (sector == target && current()) return "already-open";
         Sector origin = current() && captured && !state.gameOver ? sector : null;
         boolean existing = file(target).exists();
-        if (!existing && !eligible(preset)) return "sector-locked";
-        if (!existing && target != SectorPresets.groundZero.sector && origin == null) return "captured-origin-required";
+        if (exercise) {
+            if (existing || !target.allowLaunchLoadout()) return "requires-fresh-launch";
+            var rules = target.planet.campaignRules;
+            rules.difficulty = mindustry.game.Difficulty.valueOf(difficulty);
+            rules.rtsAI = true;
+        }
+        CoreBlock launchCore = (CoreBlock)(exercise ? Blocks.coreNucleus : target.planet.defaultCore);
+        if (!exercise && !existing && !eligible(preset)) return "sector-locked";
+        if (!exercise && !existing && target != SectorPresets.groundZero.sector && origin == null) return "captured-origin-required";
 
         CoreBuild source = origin == null ? null : state.rules.defaultTeam.core();
         var launch = new ItemSeq();
         if (target.allowLaunchLoadout() && !existing) {
-            if (source == null) return "launch-core-required";
+            if (!exercise && source == null) return "launch-core-required";
             if (supplies != null && !supplies.isObject()) return "invalid-supplies";
             if (supplies != null) {
                 for (var entry : supplies.asObject()) {
@@ -114,12 +138,12 @@ final class Campaign {
                     if (item == null || !entry.value.isNumber()) return "invalid-supplies";
                     int amount = entry.value.asInt();
                     if (amount < 0 || amount > target.planet.launchCapacityMultiplier *
-                            ((CoreBlock)target.planet.defaultCore).itemCapacity) return "launch-capacity";
+                            launchCore.itemCapacity) return "launch-capacity";
                     launch.add(item, amount);
                 }
             }
-            for (ItemStack cost : target.planet.defaultCore.requirements) launch.add(cost.item, cost.amount);
-            if (launch.toSeq().contains(req -> source.items.get(req.item) < req.amount)) return "launch-insufficient-stock";
+            if (!exercise) for (ItemStack cost : target.planet.defaultCore.requirements) launch.add(cost.item, cost.amount);
+            if (!exercise && launch.toSeq().contains(req -> source.items.get(req.item) < req.amount)) return "launch-insufficient-stock";
         }
 
         if (source != null && !existing && target.allowLaunchLoadout()) {
@@ -145,6 +169,7 @@ final class Campaign {
             Long seed = Long.getLong("autocontrol.campaign.seed");
             if (seed != null) arc.math.Mathf.rand.setSeed(seed ^ target.id * 0x9E3779B97F4A7C15L);
         }
+        training = exercise;
         sector = target;
         if (existing) {
             SaveIO.load(file(target), world.makeSectorContext(target));
@@ -152,7 +177,7 @@ final class Campaign {
             state.set(State.playing);
         } else {
             universe.clearLoadoutInfo();
-            universe.updateLoadout((CoreBlock)target.planet.defaultCore);
+            universe.updateLoadout(launchCore);
             universe.updateLaunchResources(launch);
             preset.quietUnlock();
             world.loadSector(target);
@@ -288,6 +313,35 @@ final class Campaign {
         int x = command.getInt("x", -1), y = command.getInt("y", -1);
         Tile tile = world.tile(x, y);
         if (tile == null || !world.isInMapArea(x, y)) return "outside-area";
+        if (kind.equals("CONFIG")) {
+            Building b = tile.build;
+            if (b == null || b.team != pilot.team()) return "invalid-building";
+            String name = command.getString("value", "");
+            if (b instanceof mindustry.world.blocks.units.UnitFactory.UnitFactoryBuild factory) {
+                UnitType type = content.getByName(ContentType.unit, name);
+                var plans = ((mindustry.world.blocks.units.UnitFactory)b.block).plans;
+                if (type == null || !type.unlockedNowHost() || !plans.contains(plan -> plan.unit == type))
+                    return "invalid-plan";
+                factory.configure(type);
+            } else if (b.block == Blocks.unloader) {
+                Item item = content.getByName(ContentType.item, name);
+                if (item == null) return "invalid-item";
+                b.configure(item);
+            } else return "unsupported-config";
+            return "configured";
+        }
+        if (kind.equals("MOVE") || kind.equals("ATTACK")) {
+            Jval ids = command.get("ids");
+            if (ids == null || !ids.isArray() || ids.asArray().size > 100) return "invalid-squad";
+            int[] squad = new int[ids.asArray().size];
+            int i = 0;
+            for (Jval id : ids.asArray()) squad[i++] = id.asInt();
+            boolean attack = kind.equals("ATTACK");
+            if (attack && (tile.build == null || tile.team() != state.rules.waveTeam)) return "invalid-target";
+            Call.commandUnits(pilot, squad, attack ? tile.build : null, null,
+                new Vec2(tile.worldx(), tile.worldy()), command.getBool("append", false), true);
+            return "commanded";
+        }
         switch (kind) {
             case "BUILD" -> {
                 Block block = content.getByName(ContentType.block, command.getString("block", ""));
@@ -570,6 +624,12 @@ final class Campaign {
     Jval snapshot(boolean detailed) {
         CoreBuild core = state.rules.defaultTeam.core();
         Jval stock = Jval.newObject(), received = Jval.newObject(), structures = Jval.newArray(), hostiles = Jval.newArray();
+        Jval squad = Jval.newArray();
+        for (Unit u : Groups.unit) {
+            if (u.team == state.rules.defaultTeam && u.isCommandable())
+                squad.add(Jval.newObject().put("id",u.id).put("type",u.type.name)
+                    .put("x",u.x / tilesize).put("y",u.y / tilesize).put("hp",u.health));
+        }
         Set<PowerGraph> graphs = new HashSet<>();
         if (core != null) for (Item item : content.items()) {
             stock.put(item.name, core.items.get(item));
@@ -578,9 +638,17 @@ final class Campaign {
         for (Team team : Team.all) {
             if (team != state.rules.defaultTeam && team != state.rules.waveTeam && (!detailed || team != Team.derelict)) continue;
             for (Building building : team.data().buildings) {
+                if (!detailed && training && team == state.rules.waveTeam && !(building instanceof CoreBuild)) continue;
                 Jval entry = point(building.tile).put("block", building.block.name).put("size", building.block.size)
                     .put("rotation", building.rotation).put("health", building.health).put("team", building.team.id)
                     .put("max_health", building.maxHealth);
+                if (building.block == Blocks.unloader || building.block == Blocks.airFactory ||
+                        building.block == Blocks.additiveReconstructor) {
+                    Jval items = Jval.newObject();
+                    if (building.items != null) building.items.each((item, n) -> items.put(item.name,n));
+                    entry.put("inventory",items).put("config",String.valueOf(building.config()))
+                        .put("efficiency",building.efficiency);
+                }
                 if (building instanceof TurretBuild t) {
                     entry.put("ammo", t.totalAmmo).put("shots", t.totalShots);
                     if (t instanceof ItemTurretBuild) entry.put("ammo_capacity", ((ItemTurret)t.block).maxAmmo);
@@ -654,7 +722,12 @@ final class Campaign {
         area.add(state.rules.limitY);
         area.add(state.rules.limitWidth);
         area.add(state.rules.limitHeight);
-        return Jval.newObject().put("flags", flags).put("area", area)
+        var enemyRules = state.rules.teams.get(state.rules.waveTeam);
+        return Jval.newObject().put("rts", enemyRules.rtsAi)
+            .put("enemy_health", enemyRules.unitHealthMultiplier)
+            .put("enemy_build", enemyRules.unitBuildSpeedMultiplier)
+            .put("exclusion", state.rules.enemyCoreBuildRadius / tilesize)
+            .put("casualties", casualties).put("destroyed", destroyed).put("units", squad).put("flags", flags).put("area", area)
             .put("objectives", mindustry.io.JsonIO.write(state.rules.objectives))
             .put("name", sector.preset.name).put("id", sector.id).put("tick", Math.round(state.tick))
             .put("wave", state.wave).put("win_wave", state.rules.winWave).put("wave_timer", Math.round(state.wavetime))

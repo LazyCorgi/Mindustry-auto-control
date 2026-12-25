@@ -39,8 +39,10 @@ final class CampaignProtocol {
                         .put("schema", "serpulo-v1").put("sectors", campaign.sectors());
                 case "unlock_tech":
                     return answer.put("unlocked", campaign.unlockTechnology());
+                case "exercise":
                 case "open":
-                    String result = campaign.open(frame.getString("sector", ""), frame.get("supplies"));
+                    String result = campaign.open(frame.getString("sector", ""), frame.get("supplies"),
+                        operation.equals("exercise") ? frame.getString("difficulty", "normal") : null);
                     if (!result.isEmpty() && !result.equals("already-open")) return error(frame, result);
                     return answer.put("observation", campaign.snapshot(true)).put("map", campaign.map())
                         .put("catalog", campaign.catalog());
