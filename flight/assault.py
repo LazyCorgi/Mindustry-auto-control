@@ -2,9 +2,11 @@
 
 from math import dist
 from .base import prepare, configure, LOAD_PROGRAM, sand_supply
+from .escort import facilities, restock
 from .defense import emplacements, service
 from .mission import LocalWorker, launch
 from .mining import outpost
+from .portable import workshop, deliver
 from .raid import xy, cores
 
 
@@ -22,7 +24,13 @@ def assault(
     expand=False,
     mine=False,
     plan=None,
+    escort=False,
+    follow_route=None,
+    reserve=0,
+    portable=False,
 ):
+    if escort and not mine:
+        raise ValueError("escorts require the terminal outpost")
     if mine and (not expand or sector != "planetaryTerminal"):
         raise ValueError("outpost requires the expanded terminal layout")
     with LocalWorker(campaign=True, campaign_seed=seed) as worker:
@@ -33,15 +41,22 @@ def assault(
         ranked = sorted(initial, key=lambda p: dist(origin, p))
         if plan and sorted(step["rank"] for step in plan) != list(range(len(ranked))):
             raise ValueError("plan must cover each enemy core once")
-        clear, builds, configs = prepare(frame, refine)
+        if portable and (mine or expand):
+            raise ValueError("stand-alone workshop needs no mining attachments")
+        clear, builds, configs = workshop(frame) if portable else prepare(frame, refine)
+        deliveries = {xy(a) for a in builds} if portable else set()
         proc = builds[-1]
         if expand:
             builds.extend(sand_supply(frame, builds))
         extra, links = outpost(o["core"]) if mine else ([], [])
-        turrets = emplacements(frame, builds + extra, guns)
+        hangars = facilities(o["core"]) if escort else []
+        extra.extend(hangars)
+        turrets = emplacements(frame, builds + extra, guns + reserve)
         opening = []
-        for gun in turrets:
-            opening.extend((gun, dict(kind="LOAD", x=gun["x"], y=gun["y"], item="surge-alloy")))
+        reinforcements = []
+        for i, gun in enumerate(turrets):
+            queue = opening if i < guns else reinforcements
+            queue.extend((gun, dict(kind="LOAD", x=gun["x"], y=gun["y"], item="surge-alloy")))
         builds = opening + builds
         actions = clear or builds
         clearing = bool(clear)
@@ -55,9 +70,12 @@ def assault(
         sand_rate = 0
         titanium_received = 0
         unloaded = False
+        escorts = set()
         while o["tick"] < limit and not (o["lost"] or o["captured"]):
             r = client.request(
-                "step", actions=actions, ticks=min(180 if issued else 480, limit - o["tick"])
+                "step",
+                actions=actions,
+                ticks=min(60 if portable else (180 if issued else 480), limit - o["tick"]),
             )
             invalid = [
                 (a, v)
@@ -83,10 +101,15 @@ def assault(
                 programmed = True
                 actions.append(dict(kind="CONFIG", x=proc["x"], y=proc["y"], value=LOAD_PROGRAM))
                 actions.extend(extra)
+                actions.extend(reinforcements)
             elif programmed and links and not o["queue"]:
                 actions.extend(links)
                 links = []
             actions.extend(service(o, turrets))
+            if portable and programmed and not o["queue"]:
+                actions.extend(deliver(o, deliveries))
+            if hangars and programmed and not o["queue"] and not links:
+                actions.extend(restock(o, hangars))
             if mine and not unloaded and not o["stock"]["blast-compound"]:
                 unloaded = True
                 actions.append(dict(kind="CONFIG", x=proc["x"], y=proc["y"], value="end"))
@@ -121,12 +144,18 @@ def assault(
                     last_target = target
             if (
                 len(fresh) >= size
-                or (expand and fresh and o["tick"] - last_ready > 2400)
-                or (fresh and o["stock"]["silicon"] < 10)
+                or (expand and fresh and o["tick"] - last_ready > (4800 if mine else 2400))
+                or (not mine and not portable and fresh and o["stock"]["silicon"] < 10)
                 or (active and target != last_target)
             ):
                 ids = sorted(fresh if plan else ready)
                 path = (routes or {}).get(target, []) if target == last_target or not active else []
+                if follow_route is not None and waves and target == last_target:
+                    path = follow_route
+                if escort:
+                    support = {u["id"] for u in o["units"] if u["type"] in ("flare", "horizon")}
+                    ids.extend(sorted(support - escorts))
+                    escorts.update(support)
                 if bend and not path and (plan or not active):
                     dx, dy = target[0] - origin[0], target[1] - origin[1]
                     mid = (
@@ -176,12 +205,15 @@ def assault(
             silicon_received=o["received"].get("silicon", 0),
             refine=refine,
             guns=guns,
+            reserve=reserve,
+            portable=portable,
             bend=bend,
             cleared=len(clear),
             kills=len(o["destroyed"]),
             cores=len(initial) - len(cores(o)),
             damage=sum(1 - low[p] / v for p, v in initial.items()),
-            sent=len(issued),
+            sent=len(issued - escorts),
+            escorts=len(escorts),
             remaining=o["stock"].get("silicon", 0),
             deaths=len(o["casualties"]),
         )
@@ -197,6 +229,8 @@ if __name__ == "__main__":
     p.add_argument("--size", type=int, default=10)
     p.add_argument("--guns", type=int, default=0)
     p.add_argument("--bend", type=float, default=0)
+    p.add_argument("--portable", action="store_true")
+    p.add_argument("--reserve", type=int, default=0)
     p.add_argument("--mine", action="store_true", help="Terminal outpost and southern approach")
     p.add_argument("--difficulty", choices=("normal", "hard", "eradication"), default="eradication")
     args = vars(p.parse_args())

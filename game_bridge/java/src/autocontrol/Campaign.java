@@ -679,7 +679,8 @@ final class Campaign {
                 if (building.block == Blocks.unloader || building.block == Blocks.airFactory ||
                         building.block == Blocks.additiveReconstructor || building.block == Blocks.multiplicativeReconstructor ||
                         building.block == Blocks.overdriveDome || building.block == Blocks.rtgGenerator ||
-                        building.block == Blocks.exponentialReconstructor || building.block == Blocks.cryofluidMixer) {
+                        building.block == Blocks.exponentialReconstructor || building.block == Blocks.cryofluidMixer ||
+                        building.block == Blocks.siliconCrucible) {
                     Jval items = Jval.newObject();
                     if (building.items != null) building.items.each((item, n) -> items.put(item.name,n));
                     if (building.liquids != null) entry.put("cryo",building.liquids.get(mindustry.content.Liquids.cryofluid));

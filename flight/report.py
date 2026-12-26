@@ -3,15 +3,26 @@
 from collections import defaultdict
 from statistics import mean
 from pathlib import Path
+import gzip
 import json
 import sys
+
+
+def batches(folder):
+    if folder.is_dir():
+        for file in sorted(folder.glob("[0-9]*.json")):
+            yield json.loads(file.read_text())
+    else:
+        opener = gzip.open if folder.suffix == ".gz" else open
+        with opener(folder, "rt") as stream:
+            for line in stream:
+                yield json.loads(line)
 
 
 def summarize(folder):
     groups = defaultdict(list)
     pairs = defaultdict(list)
-    for file in sorted(folder.glob("[0-9]*.json")):
-        batch = json.loads(file.read_text())
+    for batch in batches(folder):
         rows = batch["results"]
         stage = batch.get("stage", "test" if batch.get("test") else "train")
         name = batch.get("sector", str(batch.get("target_index")))
@@ -19,10 +30,10 @@ def summarize(folder):
         groups[key].extend(rows)
         if stage == "test":
             if len(rows) % 2:
-                raise ValueError(file)
+                raise ValueError(f"invalid pair in {folder}")
             for a, b in zip(rows[::2], rows[1::2]):
                 if a["seed"] != b["seed"] or a["difficulty"] != b["difficulty"]:
-                    raise ValueError(file)
+                    raise ValueError(f"invalid pair in {folder}")
                 pairs[name].append((a, b))
     summary = {}
     for key, rows in sorted(groups.items()):
@@ -52,6 +63,10 @@ def summarize(folder):
                 baseline_distance=mean(a["mean"] for a, b in good),
                 selected_distance=mean(b["mean"] for a, b in good),
             )
+        if good and "approach" in good[0][0]:
+            for label, i in [("baseline", 0), ("selected", 1)]:
+                row[label + "_approach"] = mean(pair[i]["approach"] for pair in good)
+                row[label + "_kills"] = mean(pair[i]["kills"] for pair in good)
         summary["paired/" + name] = row
     return summary
 

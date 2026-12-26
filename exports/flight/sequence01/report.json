@@ -1,0 +1,98 @@
+{
+  "test/extractionOutpost": {
+    "episodes": 40,
+    "errors": 0,
+    "captured": 33,
+    "cores": 113,
+    "damaged": 40,
+    "max_kills": 481
+  },
+  "test/overgrowth": {
+    "episodes": 40,
+    "errors": 0,
+    "captured": 31,
+    "cores": 31,
+    "damaged": 40,
+    "max_kills": 394
+  },
+  "test/perilousHarbor": {
+    "episodes": 40,
+    "errors": 0,
+    "captured": 22,
+    "cores": 99,
+    "damaged": 40,
+    "max_kills": 466
+  },
+  "train/extractionOutpost": {
+    "episodes": 256,
+    "errors": 0,
+    "captured": 194,
+    "cores": 657,
+    "damaged": 254,
+    "max_kills": 792
+  },
+  "train/overgrowth": {
+    "episodes": 256,
+    "errors": 0,
+    "captured": 158,
+    "cores": 158,
+    "damaged": 256,
+    "max_kills": 460
+  },
+  "train/perilousHarbor": {
+    "episodes": 256,
+    "errors": 0,
+    "captured": 75,
+    "cores": 529,
+    "damaged": 256,
+    "max_kills": 596
+  },
+  "validation/extractionOutpost": {
+    "episodes": 30,
+    "errors": 0,
+    "captured": 24,
+    "cores": 84,
+    "damaged": 30,
+    "max_kills": 742
+  },
+  "validation/overgrowth": {
+    "episodes": 30,
+    "errors": 0,
+    "captured": 20,
+    "cores": 20,
+    "damaged": 30,
+    "max_kills": 413
+  },
+  "validation/perilousHarbor": {
+    "episodes": 30,
+    "errors": 0,
+    "captured": 15,
+    "cores": 70,
+    "damaged": 30,
+    "max_kills": 389
+  },
+  "paired/perilousHarbor": {
+    "complete": 20,
+    "incomplete": 0,
+    "baseline": 14,
+    "selected": 8,
+    "gains": 2,
+    "losses": 8
+  },
+  "paired/extractionOutpost": {
+    "complete": 20,
+    "incomplete": 0,
+    "baseline": 14,
+    "selected": 19,
+    "gains": 5,
+    "losses": 0
+  },
+  "paired/overgrowth": {
+    "complete": 20,
+    "incomplete": 0,
+    "baseline": 18,
+    "selected": 13,
+    "gains": 2,
+    "losses": 7
+  }
+}

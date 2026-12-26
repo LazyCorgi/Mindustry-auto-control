@@ -1,0 +1,66 @@
+{
+  "test/extractionOutpost": {
+    "episodes": 64,
+    "errors": 0,
+    "captured": 30,
+    "cores": 124,
+    "damaged": 64,
+    "max_kills": 558
+  },
+  "test/fungalPass": {
+    "episodes": 64,
+    "errors": 0,
+    "captured": 64,
+    "cores": 128,
+    "damaged": 64,
+    "max_kills": 58
+  },
+  "test/overgrowth": {
+    "episodes": 64,
+    "errors": 0,
+    "captured": 32,
+    "cores": 32,
+    "damaged": 64,
+    "max_kills": 417
+  },
+  "test/perilousHarbor": {
+    "episodes": 64,
+    "errors": 0,
+    "captured": 4,
+    "cores": 108,
+    "damaged": 64,
+    "max_kills": 396
+  },
+  "paired/extractionOutpost": {
+    "complete": 32,
+    "incomplete": 0,
+    "baseline": 0,
+    "selected": 30,
+    "gains": 30,
+    "losses": 0
+  },
+  "paired/perilousHarbor": {
+    "complete": 32,
+    "incomplete": 0,
+    "baseline": 0,
+    "selected": 4,
+    "gains": 4,
+    "losses": 0
+  },
+  "paired/overgrowth": {
+    "complete": 32,
+    "incomplete": 0,
+    "baseline": 10,
+    "selected": 22,
+    "gains": 15,
+    "losses": 3
+  },
+  "paired/fungalPass": {
+    "complete": 32,
+    "incomplete": 0,
+    "baseline": 32,
+    "selected": 32,
+    "gains": 0,
+    "losses": 0
+  }
+}

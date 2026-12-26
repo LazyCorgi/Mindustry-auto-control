@@ -35,18 +35,31 @@ def mutate(rng, policy):
             step["size"] = rng.randint(4, 23)
         else:
             step["bend"] = rng.randint(-10, 10) / 10
+    if "reserve" in policy:
+        candidate["guns"] = 0
+        if rng.random() < 0.3:
+            candidate["reserve"] = rng.choice([5, 6, 8, 10, 12, 14])
     return candidate
 
 
-def run(folder, rounds, baseline):
+def run(folder, rounds, baseline, fortify=False):
     folder.mkdir(parents=True, exist_ok=True)
     controls = json.loads(baseline.read_text())
-    leaders = {s: [initial(controls[s], n)] for s, n in TARGETS.items()}
+    targets = {"perilousHarbor": 3} if fortify else TARGETS
+    offset = 10000000 if fortify else 0
+    leaders = {s: [initial(controls[s], n)] for s, n in targets.items()}
+    if fortify:
+        for key, group in leaders.items():
+            group[0].update(guns=0, reserve=8)
+            other = deepcopy(group[0])
+            for step, n, bend in zip(other["plan"], [8, 14, 15], [0, -0.7, 0.4]):
+                step.update(size=n, bend=bend)
+            group.append(other)
     index = 0
     with ThreadPoolExecutor(4) as pool:
         for turn in range(rounds):
-            for sector in TARGETS:
-                rng = Random(3000000 + index)
+            for sector in targets:
+                rng = Random(offset + 3000000 + index)
                 policies = leaders[sector].copy()
                 while len(policies) < 4:
                     child = mutate(rng, rng.choice(leaders[sector]))
@@ -55,7 +68,14 @@ def run(folder, rounds, baseline):
                 scores = [[] for _ in policies]
                 for _ in range(2):
                     rows = generation(
-                        pool, folder, index, sector, 3000000 + index, "eradication", policies, "train"
+                        pool,
+                        folder,
+                        index,
+                        sector,
+                        offset + 3000000 + index,
+                        "eradication",
+                        policies,
+                        "train",
                     )
                     for i, r in enumerate(rows):
                         scores[i].append(reward(r))
@@ -64,12 +84,19 @@ def run(folder, rounds, baseline):
                 leaders[sector] = [policies[i] for i in order[:2]]
                 store(folder / "leaders.json", leaders)
         chosen = controls.copy()
-        for sector in TARGETS:
+        for sector in targets:
             policies = [controls[sector], *leaders[sector]]
             scores = [[] for _ in policies]
             for j in range(10):
                 rows = generation(
-                    pool, folder, index, sector, 4000000 + j, "eradication", policies, "validation"
+                    pool,
+                    folder,
+                    index,
+                    sector,
+                    offset + 4000000 + j,
+                    "eradication",
+                    policies,
+                    "validation",
                 )
                 for i, r in enumerate(rows):
                     scores[i].append(reward(r))
@@ -77,13 +104,13 @@ def run(folder, rounds, baseline):
             chosen[sector] = policies[max(range(3), key=lambda i: mean(scores[i]))]
         store(folder / "policy.json", chosen)
         for j in range(20):
-            for sector in TARGETS:
+            for sector in targets:
                 generation(
                     pool,
                     folder,
                     index,
                     sector,
-                    5000000 + j,
+                    offset + 5000000 + j,
                     "eradication",
                     [controls[sector], chosen[sector]],
                     "test",
@@ -97,4 +124,5 @@ if __name__ == "__main__":
     parser.add_argument("folder", type=Path)
     parser.add_argument("baseline", type=Path)
     parser.add_argument("--rounds", type=int, default=32)
+    parser.add_argument("--fortify", action="store_true")
     run(**vars(parser.parse_args()))

@@ -63,3 +63,31 @@ python3 -m flight.report runs/recheck
 终端远程矿区使用相对起降点的固定偏移，依赖当前关卡矿脉和地形。两部质量驱动器和相织传送带输送钛，核心附近补充煤、沙和电力。普通难度可以派出超过 120 架 Zenith，毁灭难度两局分别派出 65、71 架后失守。四级试验加入 8 台冷冻液混合器和配套抽水机，核心机按库存往返补料。在毁灭难度两局分别派出 4 架 Antumbra，均未伤到敌方核心。这里每档每种出击阈值只有一个种子，不能据此选择部署策略。[采矿试跑](../exports/flight/outpost-pilot.jsonl) · [四级空军试跑](../exports/flight/antumbra-pilot.jsonl)
 
 实验 04 只对三张未稳定通关的地图学习目标顺序、逐目标出击规模、绕行偏移和全局炮塔数。原有部队可转攻下一座核心，刚生产的单位在基地等到够数再出发。每轮每图四个候选共享两个种子，32 轮后以 10 个独立验证种子选参，再用 20 个新种子与实验 02 的部署版本配对。只用毁灭难度。Fungal Pass 沿用原参数，不计入这组对照。
+
+## 分图选择与独立复验
+
+实验 04 共 768 局训练、90 局验证、120 局配对测试，运行错误 0。下面的“旧参数”是实验 02 的选定策略。只有 Extraction Outpost 换用实验 04 的分目标控制器。其余关卡保留实验 02 的参数。固定选择后，在独立的 8800000–8800031 种子上与 14 架直飞基准复验。两个实验的对照不同。
+
+| 地图 | 实验 04 旧参数 | 实验 04 新参数 | 复验直飞 | 复验组合 |
+|---|---:|---:|---:|---:|
+| extractionOutpost | 14/20 | 19/20 | 0/32 | 30/32 |
+| perilousHarbor | 14/20 | 8/20 | 0/32 | 4/32 |
+| overgrowth | 18/20 | 13/20 | 10/32 | 22/32 |
+| fungalPass | 未参与 | 未参与 | 32/32 | 32/32 |
+| 合计 | 46/60 | 40/60 | 42/128 | 88/128 |
+
+[实验 04 逐代记录](../exports/flight/sequence01.jsonl) · [组合策略](../exports/flight/candidate.json) · [复验明细](../exports/flight/verification01/episodes.jsonl.gz)。复核压缩归档用 `python3 -m flight.report exports/flight/verification01/episodes.jsonl.gz`。同一批复验中组合独胜 49 局，基准独胜 3 局。上述比例不外推至其他关卡。
+
+## 终端与迁移试验入口
+
+```bash
+python3 -m flight.assault planetaryTerminal --mine --guns 3 --size 23 --seed 112
+python3 -m flight.upgrade --threshold 5 --seed 115
+python3 -m flight.terminal runs/trial-combined --combined --workers 4 --hours 8.5
+python3 -m flight.assault infestedCanyons --portable --reserve 6 --size 10 --seed 234
+python3 -m flight.benchmark runs/trial-portable --seed 9200000 --repeats 12
+```
+
+混合机群训练允许关闭护航。搜索项是首批路线、后续路线、出击规模、护航开关和初始气旋数。初始机群可以混编 Flare、Horizon 和 Zenith。候选与直飞对照都建远程矿区，单局 93000 tick。首批试跑发现低硅阈值会让刚出厂的单机连续出击，正式矿区版改为等待编队或产量停滞。因此上面第一条命令复跑的是修订版。
+
+海岸工厂试验使用固定布局在四个方向和半径 17 格内搜索空地。主机群从独立供电的产线出厂，核心机依据库存送原料。核心旁另选最多两座可把硅直接送进核心的坩埚。产线启动后才建设六座额外气旋。统一用 10 架阈值、直接航线，六图均不单独调参。Infested Canyons 和 Naval Fortress 未参与四图搜索，开发时用这两张图检查过地形并试跑过，不能算盲测。
