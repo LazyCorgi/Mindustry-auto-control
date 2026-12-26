@@ -1,0 +1,83 @@
+{
+  "config": {
+    "workers": 6,
+    "seed": 2900000,
+    "sector": "fungalPass",
+    "limit": 220000,
+    "difficulty": "eradication"
+  },
+  "generations": 318,
+  "start": "2026-12-26T08:40:00.849930+00:00",
+  "elapsed": 7224.09,
+  "sha256": "6281d2a08ce27ad32773329053af92468ef130ed6d07aaeea9169a7f11b2e1bc",
+  "summary": {
+    "episodes": 1908,
+    "errors": 0,
+    "captures": 1656,
+    "losses": 0,
+    "median_capture_tick": 111685.0,
+    "mean_tick": 133730.83,
+    "mean_peak_active": 30.4,
+    "mean_radius": 57.08,
+    "best_wave": 1,
+    "mean_received": {
+      "copper": 6355.53,
+      "lead": 5395.24,
+      "graphite": 1512.1,
+      "silicon": 2127.84,
+      "titanium": 0
+    }
+  },
+  "candidate": {
+    "policy": {
+      "ammo": "graphite",
+      "arc": 5,
+      "command": "ATTACK",
+      "copper": 7,
+      "duo": 5,
+      "dx": 0,
+      "dy": 0,
+      "early": 0,
+      "guards": 0,
+      "hail": 4,
+      "lead": 7,
+      "mender": 3,
+      "outer": 4,
+      "press": 3,
+      "repair": 2,
+      "route": [
+        [
+          88,
+          161
+        ],
+        [
+          111,
+          178
+        ]
+      ],
+      "scatter": 2,
+      "smelt": 2,
+      "squad": 12,
+      "unit": "horizon",
+      "walls": 6
+    },
+    "training": {
+      "episodes": 8,
+      "errors": 0,
+      "captures": 8,
+      "losses": 0,
+      "median_capture_tick": 81102.5,
+      "mean_tick": 88871.38,
+      "mean_peak_active": 39,
+      "mean_radius": 64.6,
+      "best_wave": 1,
+      "mean_received": {
+        "copper": 5148.75,
+        "lead": 4039.75,
+        "graphite": 1116.25,
+        "silicon": 1769.62,
+        "titanium": 0
+      }
+    }
+  }
+}

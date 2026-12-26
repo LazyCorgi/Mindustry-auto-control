@@ -1,0 +1,172 @@
+{
+  "sector": "fungalPass",
+  "seed": 4100004,
+  "results": [
+    {
+      "sector": "fungalPass",
+      "seed": 4100004,
+      "difficulty": "eradication",
+      "policy": {
+        "power": 3,
+        "battery": 4,
+        "line": 12,
+        "unit": "horizon",
+        "squad": 12,
+        "command": "ATTACK",
+        "guards": 0,
+        "early": 0,
+        "repair": 2,
+        "walls": 6,
+        "duo": 5,
+        "mender": 3,
+        "copper": 7,
+        "lead": 7,
+        "press": 3,
+        "smelt": 2,
+        "arc": 5,
+        "hail": 4,
+        "scatter": 2,
+        "dx": 0,
+        "dy": 0,
+        "outer": 0,
+        "ammo": "graphite",
+        "route": [
+          [
+            88,
+            161
+          ],
+          [
+            111,
+            178
+          ]
+        ]
+      },
+      "seconds": 20.02,
+      "tick": 220000,
+      "wave": 1,
+      "win_wave": 0,
+      "lost": false,
+      "captured": false,
+      "capture_tick": null,
+      "before_expansion": null,
+      "cores": 1,
+      "kills": 117,
+      "built": 127,
+      "skipped": 0,
+      "peak": {
+        "mechanical-drill": 17,
+        "conveyor": 103,
+        "power-node": 2,
+        "air-factory": 1,
+        "build3": 1,
+        "additive-reconstructor": 1,
+        "graphite-press": 3
+      },
+      "received": {
+        "copper": 8970,
+        "lead": 9251,
+        "graphite": 1468,
+        "silicon": 2606
+      },
+      "radius": 38.0,
+      "remote": 0,
+      "flow": {
+        "copper": 2.507,
+        "lead": 2.58,
+        "graphite": 0.429,
+        "silicon": 0.72
+      },
+      "active": 19,
+      "shots": 0,
+      "sent": 36,
+      "squad": 12,
+      "dispatches": 4,
+      "invalid": {},
+      "shortages": {}
+    },
+    {
+      "sector": "fungalPass",
+      "seed": 4100004,
+      "difficulty": "eradication",
+      "policy": {
+        "power": 3,
+        "battery": 4,
+        "line": 12,
+        "unit": "horizon",
+        "squad": 12,
+        "command": "ATTACK",
+        "guards": 0,
+        "early": 0,
+        "repair": 2,
+        "walls": 6,
+        "duo": 5,
+        "mender": 3,
+        "copper": 7,
+        "lead": 7,
+        "press": 3,
+        "smelt": 2,
+        "arc": 5,
+        "hail": 4,
+        "scatter": 2,
+        "dx": 0,
+        "dy": 0,
+        "outer": 4,
+        "ammo": "graphite",
+        "route": [
+          [
+            88,
+            161
+          ],
+          [
+            111,
+            178
+          ]
+        ]
+      },
+      "seconds": 14.42,
+      "tick": 111178,
+      "wave": 1,
+      "win_wave": 0,
+      "lost": false,
+      "captured": true,
+      "capture_tick": 111178,
+      "before_expansion": null,
+      "cores": 2,
+      "kills": 116,
+      "built": 338,
+      "skipped": 0,
+      "peak": {
+        "mechanical-drill": 34,
+        "conveyor": 285,
+        "power-node": 2,
+        "air-factory": 1,
+        "build3": 1,
+        "additive-reconstructor": 1,
+        "graphite-press": 7,
+        "combustion-generator": 4,
+        "silicon-smelter": 4
+      },
+      "received": {
+        "copper": 6626,
+        "lead": 5139,
+        "graphite": 1471,
+        "silicon": 2273
+      },
+      "radius": 64.6,
+      "remote": 23,
+      "flow": {
+        "copper": 3.96,
+        "lead": 2.959,
+        "graphite": 0.959,
+        "silicon": 1.353
+      },
+      "active": 39,
+      "shots": 0,
+      "sent": 36,
+      "squad": 12,
+      "dispatches": 4,
+      "invalid": {},
+      "shortages": {}
+    }
+  ]
+}

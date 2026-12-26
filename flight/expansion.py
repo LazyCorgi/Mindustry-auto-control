@@ -35,8 +35,8 @@ def expand(grid):
                 yield grid.mine(product, reach * portion)
 
 
-def backbone(grid):
-    """Find a minimum-bridge-count route from the distant coal field to the core."""
+def backbone(grid, item="coal", minimum=80, nearest=False):
+    """Find a minimum-bridge-count route from a chosen resource patch to the core."""
     from collections import deque
     from .grid import edge, build, around
 
@@ -55,9 +55,9 @@ def backbone(grid):
                     continue
                 parent[q] = (x, y)
                 queue.append(q)
-    for radius, (x, y), _ in reversed(grid.sites["coal"]):
-        if radius < 80:
-            break
+    for radius, (x, y), _ in sorted(grid.sites[item], reverse=not nearest):
+        if radius < minimum:
+            continue
         for p in [(x + 4, y), (x - 4, y), (x, y - 4), (x, y + 4)]:
             if p not in parent:
                 continue

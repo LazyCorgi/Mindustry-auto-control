@@ -12,7 +12,7 @@ from .mission import launch, LocalWorker
 from .raid import cores
 from . import trace
 from .guard import perimeter, lanes
-from .expansion import reopen, expand
+from .expansion import reopen, expand, backbone
 from .army import Army, workshop
 
 
@@ -39,33 +39,63 @@ def projects(g, o, p):
         g.free.update(tiles((65, 27), 3) | tiles((68, 27), 3))
         yield from workshop(g, p)
         return
+    if p.get("titanium"):
+        g.path_limit = 60
+        yield g.refine("graphite")
+        yield g.refine("graphite")
+        builds, links = backbone(g, "titanium", 0, True)
+        if builds:
+            yield builds
+            yield links
+            for _ in range(p["titanium"]):
+                yield g.mine("titanium", 64)
+        for _ in range(p["early"]):
+            yield g.refine("silicon", 15)
+        for _ in range(p["press"]):
+            yield g.refine("graphite", 70)
+    else:
+        yield from basic_refining(g, p)
+    if o["name"] == "planetaryTerminal":
+        yield from coastal_defense(g, p)
+    for i in range(p["outer"]):
+        for item in ("copper", "lead", "titanium", "coal"):
+            yield g.mine(item, 45 + i * 18)
+
+
+def basic_refining(g, p):
     for i in range(p["early"]):
         yield g.refine("silicon")
     for i in range(p["press"]):
         yield g.refine("graphite")
     for i in range(p["smelt"]):
         yield g.refine("silicon")
-    if o["name"] == "planetaryTerminal":
-        for pos in [(335, 98), (339, 101), (321, 105), (330, 106), (340, 105), (344, 112), (313, 84)]:
-            yield [g.nearby(pos, "power-node")]
-        for i in range(p["repair"]):
-            yield [g.nearby((336 + i, 98), "mender")]
-        x, y = 343 + p["dx"], 109 + p["dy"]
-        for i in range(p["walls"]):
-            yield [g.nearby((346 - i % 8 * 2, 117 - 2 * (i // 8)), "copper-wall-large", 5)]
-        for i in range(max(p["arc"], p["hail"], p["scatter"], p["duo"], p["mender"])):
-            for block, point in [
-                ("arc", (x - i % 4, y + 4)),
-                ("duo", (x + 2 - i % 5, y + 2)),
-                ("mender", (x - i % 3 * 4, y + 3)),
-                ("scatter", [(327, 105), (341, 105), (317, 94), (335, 105)][i % 4]),
-                ("hail", (x - i % 5 * 2, y - 3)),
-            ]:
-                if i < p[block]:
-                    yield [g.nearby(point, block)]
-    for i in range(p["outer"]):
-        for item in ("copper", "lead", "titanium", "coal"):
-            yield g.mine(item, 45 + i * 18)
+
+
+def coastal_defense(g, p):
+    for pos in [(335, 98), (339, 101), (321, 105), (330, 106), (340, 105), (344, 112), (313, 84)]:
+        yield [g.nearby(pos, "power-node")]
+    for i in range(p["repair"]):
+        yield [g.nearby((336 + i, 98), "mender")]
+    x, y = 343 + p["dx"], 109 + p["dy"]
+    for i in range(p["walls"]):
+        yield [g.nearby((346 - i % 8 * 2, 117 - 2 * (i // 8)), "copper-wall-large", 5)]
+    for i in range(max(p["arc"], p["hail"], p["scatter"], p["duo"], p["mender"])):
+        for block, point in [
+            ("arc", (x - i % 4, y + 4)),
+            ("duo", (x + 2 - i % 5, y + 2)),
+            ("mender", (x - i % 3 * 4, y + 3)),
+            ("scatter", [(327, 105), (341, 105), (317, 94), (335, 105)][i % 4]),
+            ("hail", (x - i % 5 * 2, y - 3)),
+        ]:
+            if i < p[block]:
+                yield [g.nearby(point, block)]
+    if p.get("flight"):
+        yield [g.nearby((341, 98), "power-node")]
+        yield [g.nearby((344, 98), "air-factory")]
+    for i in range(p.get("lancer", 0)):
+        yield [g.nearby((x - i * 4, y), "lancer")]
+    for i in range(p.get("ripple", 0)):
+        yield [g.nearby((x - i * 4, y - 3), "ripple")]
 
 
 DEFAULT = dict(
@@ -101,9 +131,13 @@ def service(o, p):
     for b in o["structures"]:
         if b["team"] != o["team"] or "ammo_capacity" not in b or b["ammo"] > b["ammo_capacity"] * 0.35:
             continue
-        ammo = {"scatter": "lead", "duo": "copper", "hail": "graphite", "salvo": p["ammo"]}.get(
-            b["block"]
-        )
+        ammo = {
+            "scatter": "lead",
+            "duo": "copper",
+            "hail": "graphite",
+            "ripple": "graphite",
+            "salvo": p["ammo"],
+        }.get(b["block"])
         if ammo == "graphite" and b["block"] == "salvo" and o["stock"][ammo] < 15:
             ammo = "copper"
         if b["block"] == "duo" and available["graphite"] > 50:
@@ -173,7 +207,8 @@ class Builder:
                 self.pending = [a for a in chunk if a]
                 self.timeout = o["tick"] + (
                     18000
-                    if any(
+                    if o["name"] == "fungalPass"
+                    and any(
                         a.get("block", "").endswith(("factory", "reconstructor")) for a in self.pending
                     )
                     else 2100

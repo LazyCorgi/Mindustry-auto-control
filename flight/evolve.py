@@ -74,6 +74,44 @@ GUARD_SPACE = dict(
 )
 
 
+COAST = dict(
+    copper=10,
+    lead=7,
+    press=2,
+    early=3,
+    titanium=4,
+    duo=6,
+    scatter=4,
+    hail=3,
+    arc=1,
+    repair=4,
+    mender=2,
+    lancer=3,
+    ripple=1,
+    outer=2,
+    dx=0,
+    dy=-5,
+    ammo="copper",
+    walls=6,
+    flight=0,
+    unit="flare",
+    squad=8,
+)
+COAST_SPACE = {
+    **SPACE,
+    "titanium": (2, 6),
+    "lancer": (1, 5),
+    "ripple": (0, 2),
+    "early": (1, 4),
+    "press": (0, 3),
+    "dx": (-8, 5),
+    "dy": (-10, 2),
+    "flight": (0, 1),
+    "squad": (3, 10),
+}
+del COAST_SPACE["smelt"]
+
+
 def mutate(rng, parent, space):
     p = dict(parent)
     for key in rng.sample(list(space), rng.randint(1, min(6, len(space)))):
@@ -110,12 +148,18 @@ def evaluate(args):
         return {**args, "error": repr(e)}
 
 
-def run(folder, hours, workers, seed, sector, limit, difficulty):
+def run(folder, hours, workers, seed, sector, limit, difficulty, advanced=False):
     base, space = (PASS, PASS_SPACE) if sector == "fungalPass" else (DEFAULT, SPACE)
     if sector not in ("planetaryTerminal", "fungalPass"):
         base, space = GUARD, GUARD_SPACE
+    if advanced:
+        if sector != "planetaryTerminal":
+            raise ValueError("advanced coastal training requires planetaryTerminal")
+        base, space = COAST, COAST_SPACE
     folder.mkdir(parents=True, exist_ok=True)
     cfg = dict(workers=workers, seed=seed, sector=sector, limit=limit, difficulty=difficulty)
+    if advanced:
+        cfg["advanced"] = True
     path = folder / "state.json"
     if path.exists():
         state = json.loads(path.read_text())
@@ -159,6 +203,7 @@ def run(folder, hours, workers, seed, sector, limit, difficulty):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("folder", type=Path)
+    parser.add_argument("--advanced", action="store_true")
     parser.add_argument("--hours", type=float, default=16)
     parser.add_argument("--workers", type=int, default=6)
     parser.add_argument("--seed", type=int, default=2600000)

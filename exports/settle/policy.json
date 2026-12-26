@@ -1,13 +1,35 @@
 {
   "fungalPass": {
-    "unit": "horizon",
-    "squad": 14,
+    "ammo": "graphite",
+    "arc": 5,
     "command": "ATTACK",
-    "guards": 2,
     "copper": 7,
-    "lead": 6,
+    "duo": 5,
+    "dx": 0,
+    "dy": 0,
+    "early": 0,
+    "guards": 0,
+    "hail": 4,
+    "lead": 7,
+    "mender": 3,
+    "outer": 4,
     "press": 3,
-    "outer": 3
+    "repair": 2,
+    "route": [
+      [
+        88,
+        161
+      ],
+      [
+        111,
+        178
+      ]
+    ],
+    "scatter": 2,
+    "smelt": 2,
+    "squad": 12,
+    "unit": "horizon",
+    "walls": 6
   },
   "planetaryTerminal": {
     "copper": 10,

@@ -50,6 +50,7 @@ class Grid:
         for b in o["structures"]:
             self.taken.update(tiles(xy(b), b["size"]))
         self.inputs = set()
+        self.path_limit = 180
         self.forbidden = {
             xy(b) for b in o["structures"] if b["team"] != o["team"] and b["block"].startswith("core-")
         }
@@ -132,7 +133,10 @@ class Grid:
                 if a["block"].endswith("-drill") and xy(a) != output:
                     reserved.update(edge(tiles(xy(a))))
             path = self.path(
-                tiles(output), reserved, sinks, limit=min(180, int(best[0] - cost) + 1) if best else 180
+                tiles(output),
+                reserved,
+                sinks,
+                limit=min(self.path_limit, int(best[0] - cost) + 1) if best else self.path_limit,
             )
             if not path:
                 continue

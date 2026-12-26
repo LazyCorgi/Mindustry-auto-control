@@ -1,0 +1,40 @@
+{
+  "fungalPass": {
+    "no_outer": {
+      "episodes": 24,
+      "errors": 0,
+      "captures": 19,
+      "losses": 0,
+      "median_capture_tick": 150760,
+      "mean_tick": 168920.46,
+      "mean_peak_active": 19,
+      "mean_radius": 38.0,
+      "best_wave": 1,
+      "mean_received": {
+        "copper": 6848.33,
+        "lead": 7051.04,
+        "graphite": 1103.83,
+        "silicon": 1999.58,
+        "titanium": 0
+      }
+    },
+    "deployed": {
+      "episodes": 24,
+      "errors": 0,
+      "captures": 24,
+      "losses": 0,
+      "median_capture_tick": 82382.0,
+      "mean_tick": 91832.17,
+      "mean_peak_active": 38.92,
+      "mean_radius": 64.6,
+      "best_wave": 1,
+      "mean_received": {
+        "copper": 5347.08,
+        "lead": 4185.54,
+        "graphite": 1163.54,
+        "silicon": 1837.08,
+        "titanium": 0
+      }
+    }
+  }
+}
