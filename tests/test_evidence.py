@@ -28,3 +28,21 @@ class EvidenceTests(unittest.TestCase):
             (d / "bad.json").write_text(json.dumps(dict(sector="a", seed=1, results=[a, b])))
             with self.assertRaises(ValueError):
                 pairs(d)
+
+    def test_paired_holdouts(self):
+        root = Path("exports/settle")
+        actual = pairs(root / "pairs")
+        self.assertEqual(actual, json.loads((root / "comparison.json").read_text()))
+        policies = json.loads((root / "policy.json").read_text())
+        for path in (root / "pairs").glob("*.json"):
+            row = json.loads(path.read_text())
+            policy = row["results"][1]["policy"]
+            for k, v in policies[row["sector"]].items():
+                self.assertEqual(policy[k], v)
+
+    def test_fixed_transfer(self):
+        root = Path("exports/settle")
+        records = [b["results"][0] for b in batches(root / "transfer.jsonl.gz")]
+        self.assertEqual(len(records), 72)
+        self.assertEqual(len({(r["sector"], r["seed"], r["difficulty"]) for r in records}), 72)
+        self.assertEqual(len({json.dumps(r["policy"], sort_keys=True) for r in records}), 1)

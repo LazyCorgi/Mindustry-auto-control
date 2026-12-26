@@ -33,6 +33,9 @@ def perimeter(g, p):
     def place(block, index, range_, directions):
         u, v = directions[index % len(directions)]
         row = index // len(directions)
+        if block == "duo" and p.get("depth"):
+            range_ -= row % p["depth"]
+            row //= p["depth"]
         offset = ((row + 1) // 2) * (1 if row % 2 else -1) * 2
         return g.nearby((round(x + range_ * u - offset * v), round(y + range_ * v + offset * u)), block)
 
@@ -49,9 +52,12 @@ def perimeter(g, p):
             yield [place("scatter", i, p["line"] - 3, air)]
         if i < p["press"]:
             yield g.refine("graphite")
+        if i == p.get("fortify_at", -1):
+            for n in range(p["walls"]):
+                yield [place("copper-wall-large", n, p["line"] + 2, ground)]
     u, v = ground[0]
     yield from power(g, p, (round(x + p["line"] * u), round(y + p["line"] * v)))
-    for i in range(p["walls"]):
+    for i in range(p["walls"] if p.get("fortify_at", 100) >= p["duo"] else 0):
         yield [place("copper-wall-large", i, p["line"] + 3, ground)]
     for i in range(p["hail"]):
         yield [place("hail", i, p["line"] - 5, ground)]

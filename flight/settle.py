@@ -170,21 +170,21 @@ class Builder:
         if (
             not o["attack"]
             and o["tick"] > 20000
-            and stock["copper"] < 35
+            and stock["copper"] < self.policy.get("reserve", 35)
             and o["tick"] >= self.time
             and not any(dist(xy(u), self.g.center) < 30 for u in o["enemies"])
         ):
-            a = self.g.gather("copper", 110)
+            a = self.g.gather("copper", self.policy.get("batch", 110))
             if a:
                 self.time = o["tick"] + 900
                 return [a]
         if o["tick"] >= self.time:
-            self.time = o["tick"] + 480
+            self.time = o["tick"] + self.policy.get("service", 480)
             actions = service(o, self.policy)
             if actions:
                 return actions[:16]
         if o["tick"] > 10500 and o["tick"] >= self.rebuild:
-            self.rebuild = o["tick"] + 720
+            self.rebuild = o["tick"] + self.policy.get("rebuild", 720)
             live = {xy(b) for b in o["structures"] if b["team"] == o["team"]}
             repairs = []
             for pos, a in self.sent.items():

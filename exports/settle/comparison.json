@@ -1,4 +1,42 @@
 {
+  "frozenForest": {
+    "no_outer": {
+      "episodes": 24,
+      "errors": 0,
+      "captures": 12,
+      "losses": 12,
+      "median_capture_tick": 92500.0,
+      "mean_tick": 91359.29,
+      "mean_peak_active": 19.96,
+      "mean_radius": 35.0,
+      "best_wave": 15,
+      "mean_received": {
+        "copper": 3083.62,
+        "lead": 2647.88,
+        "graphite": 362.67,
+        "silicon": 0,
+        "titanium": 0
+      }
+    },
+    "deployed": {
+      "episodes": 24,
+      "errors": 0,
+      "captures": 21,
+      "losses": 3,
+      "median_capture_tick": 91903,
+      "mean_tick": 92000.08,
+      "mean_peak_active": 35.71,
+      "mean_radius": 128.6,
+      "best_wave": 15,
+      "mean_received": {
+        "copper": 4076.29,
+        "lead": 3247.71,
+        "graphite": 803.12,
+        "silicon": 0,
+        "titanium": 0
+      }
+    }
+  },
   "fungalPass": {
     "no_outer": {
       "episodes": 24,

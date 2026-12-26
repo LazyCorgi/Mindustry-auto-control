@@ -112,6 +112,35 @@ COAST_SPACE = {
 del COAST_SPACE["smelt"]
 
 
+FORT = dict(
+    GUARD,
+    depth=3,
+    fortify_at=6,
+    repair=2,
+    line=8,
+    duo=22,
+    walls=6,
+    battery=3,
+    arc=3,
+    scatter=2,
+    service=240,
+    rebuild=360,
+    reserve=100,
+    batch=85,
+)
+FORT_SPACE = {
+    **GUARD_SPACE,
+    "duo": (10, 36),
+    "line": (5, 14),
+    "depth": (1, 5),
+    "fortify_at": (3, 15),
+    "service": [180, 240, 360, 480],
+    "rebuild": [180, 360, 540, 720],
+    "reserve": (35, 150),
+    "batch": (45, 150),
+}
+
+
 def mutate(rng, parent, space):
     p = dict(parent)
     for key in rng.sample(list(space), rng.randint(1, min(6, len(space)))):
@@ -152,6 +181,8 @@ def run(folder, hours, workers, seed, sector, limit, difficulty, advanced=False)
     base, space = (PASS, PASS_SPACE) if sector == "fungalPass" else (DEFAULT, SPACE)
     if sector not in ("planetaryTerminal", "fungalPass"):
         base, space = GUARD, GUARD_SPACE
+        if sector in ("crateredBattleground", "biomassFacility"):
+            base, space = FORT, FORT_SPACE
     if advanced:
         if sector != "planetaryTerminal":
             raise ValueError("advanced coastal training requires planetaryTerminal")
