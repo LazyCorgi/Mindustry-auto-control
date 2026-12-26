@@ -171,6 +171,8 @@ class Builder:
         self.plan = projects(self.g, f["observation"], p)
         self.pending = []
         self.done = False
+        self.outer = False
+        self.outer_tick = None
         self.timeout = 0
         self.gatherers = {k: self.g.gather(k, 1) for k in ["copper", "lead"]}
         self.sent = {}
@@ -226,6 +228,9 @@ class Builder:
         for _ in range(50):
             if not self.pending:
                 chunk = next(self.plan, None)
+                if chunk == "outer":
+                    self.outer = True
+                    continue
                 if chunk is None:
                     self.done = True
                     return []
@@ -241,6 +246,19 @@ class Builder:
                 if not self.pending:
                     continue
             orders = self.pending[:90]
+            if self.outer and not o["captured"]:
+                # Keep the pilot near home during emergencies. Wait for the whole line's
+                # budget before sending the first construction order to a far deposit.
+                reserve = cost(self.g, self.pending)
+                reserve.update(copper=self.policy["reserve"], lead=100, graphite=40)
+                if (
+                    reserve - stock
+                    or o["wave_timer"] < 1200
+                    or any(dist(xy(u), self.g.center) < 55 for u in o["enemies"])
+                ):
+                    return []
+                if self.outer_tick is None:
+                    self.outer_tick = o["tick"]
             deficit = cost(self.g, orders) - stock
             if not deficit:
                 self.pending = self.pending[len(orders) :]
@@ -425,6 +443,7 @@ def play(
                 ),
                 1,
             ),
+            outer_tick=bot.outer_tick,
             sustained_count=sum(n >= sampled_ticks * 0.5 for n in activity.values()),
             cores=len(original) - len(cores(o)),
             damage=sum(original[k] - v for k, v in least.items()),

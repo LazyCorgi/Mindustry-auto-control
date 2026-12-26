@@ -1,0 +1,88 @@
+{
+  "config": {
+    "workers": 4,
+    "seed": 3600000,
+    "sector": "crateredBattleground",
+    "limit": 120000,
+    "difficulty": "eradication",
+    "advanced": true
+  },
+  "generations": 1389,
+  "start": "2026-12-26T15:15:49.186893+00:00",
+  "elapsed": 21616.94,
+  "sha256": "63c58d265bcb9be369d98664cf52a30772716742dcfc8d73bd4a42d2849484bd",
+  "source_sha256": "7a240882403b8fdb190332dc85f8a522f627acd96b60713e28410ed3e5e0f156",
+  "summary": {
+    "episodes": 5556,
+    "errors": 0,
+    "captures": 2,
+    "losses": 5554,
+    "median_capture_tick": 69197.5,
+    "mean_tick": 54396.95,
+    "mean_peak_active": 19.75,
+    "mean_radius": 68.61,
+    "best_wave": 20,
+    "mean_received": {
+      "copper": 2559.43,
+      "lead": 1189.23,
+      "graphite": 205.09,
+      "silicon": 0,
+      "titanium": 0
+    }
+  },
+  "candidate": {
+    "policy": {
+      "ammo": "graphite",
+      "arc": 3,
+      "artillery": 1,
+      "back": 6,
+      "batch": 163,
+      "battery": 8,
+      "command": "ATTACK",
+      "copper": 12,
+      "delay": 11,
+      "depth": 5,
+      "duo": 25,
+      "dx": 0,
+      "dy": 0,
+      "early": 0,
+      "fortify_at": 6,
+      "guards": 4,
+      "hail": 6,
+      "lead": 3,
+      "line": 5,
+      "mender": 3,
+      "outer": 2,
+      "power": 1,
+      "press": 2,
+      "rear": 7,
+      "rebuild": 360,
+      "repair": 1,
+      "reserve": 215,
+      "scatter": 4,
+      "service": 360,
+      "smelt": 2,
+      "squad": 18,
+      "unit": "dagger",
+      "walls": 16
+    },
+    "training": {
+      "episodes": 8,
+      "errors": 0,
+      "captures": 0,
+      "losses": 8,
+      "median_capture_tick": null,
+      "mean_tick": 63556.75,
+      "mean_peak_active": 18.75,
+      "mean_radius": 48.18,
+      "best_wave": 20,
+      "mean_received": {
+        "copper": 3396.75,
+        "lead": 1095.88,
+        "graphite": 253.38,
+        "silicon": 0,
+        "titanium": 0
+      }
+    }
+  }
+}

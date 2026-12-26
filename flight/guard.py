@@ -75,6 +75,8 @@ def perimeter(g, p):
         yield [place("hail", i, p["line"] - 5, ground)]
     for i in range(p["smelt"]):
         yield g.refine("silicon")
+    if p.get("adaptive") and p["outer"]:
+        yield "outer"
     for i in range(p["outer"]):
         for item in ("copper", "lead", "coal", "titanium"):
             if g.sites[item]:

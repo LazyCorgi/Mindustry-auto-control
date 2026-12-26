@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -28,3 +29,37 @@ class DesktopTests(unittest.TestCase):
             with self.assertRaises(KeyboardInterrupt), desktop(Path(root) / "game", 0):
                 pass
         process.terminate.assert_called_once()
+
+
+class DesktopIntegrationTests(unittest.TestCase):
+    @unittest.skipUnless(
+        os.environ.get("MINDUSTRY_DESKTOP_TEST") == "1", "requires an isolated graphical display"
+    )
+    def test_real_desktop_build(self):
+        from flight.settle import play
+        from flight.evolve import PASS
+        import json
+
+        with TemporaryDirectory() as root:
+            directory = Path(root) / "replay"
+            with desktop(directory, 1) as transport:
+                try:
+                    with (directory / "trace.jsonl").open("x") as stream:
+                        result = play(
+                            "fungalPass", 1, PASS, limit=3600, log=stream, transport=transport
+                        )
+                    events = [
+                        json.loads(s) for s in (directory / "trace.jsonl").read_text().splitlines()
+                    ]
+                    self.assertFalse(any(events[0]["stock"].values()))
+                    self.assertGreater(result["built"], 0, result)
+                    self.assertTrue(
+                        any(a["kind"] == "GATHER" for e in events for a in e.get("actions", []))
+                    )
+                    self.assertEqual(events[-1]["tick"], result["tick"])
+                except Exception:
+                    print((directory / "game.log").read_text(errors="replace")[-1400:])
+                    raise
+                finally:
+                    if transport.process.poll() is None:
+                        transport.process.terminate()

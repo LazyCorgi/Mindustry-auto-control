@@ -1,0 +1,102 @@
+{
+  "sector": "fungalPass",
+  "seed": 1,
+  "difficulty": "eradication",
+  "policy": {
+    "power": 3,
+    "battery": 4,
+    "line": 12,
+    "unit": "horizon",
+    "squad": 12,
+    "command": "ATTACK",
+    "guards": 0,
+    "early": 0,
+    "repair": 2,
+    "walls": 6,
+    "duo": 5,
+    "mender": 3,
+    "copper": 7,
+    "lead": 7,
+    "press": 3,
+    "smelt": 2,
+    "arc": 5,
+    "hail": 4,
+    "scatter": 2,
+    "dx": 0,
+    "dy": 0,
+    "outer": 4,
+    "ammo": "graphite",
+    "route": [
+      [
+        88,
+        161
+      ],
+      [
+        111,
+        178
+      ]
+    ]
+  },
+  "seconds": 17.8,
+  "tick": 121094,
+  "wave": 1,
+  "win_wave": 0,
+  "lost": false,
+  "captured": true,
+  "capture_tick": 81094,
+  "before_expansion": {
+    "built": 338,
+    "received": {
+      "copper": 4636,
+      "lead": 3658,
+      "graphite": 994,
+      "silicon": 1595
+    },
+    "radius": 64.6,
+    "active": 39
+  },
+  "expand_after": true,
+  "sustained_radius": 195.9,
+  "outer_tick": null,
+  "sustained_count": 48,
+  "cores": 2,
+  "damage": 4600,
+  "kills": 94,
+  "built": 663,
+  "skipped": 0,
+  "peak": {
+    "mechanical-drill": 49,
+    "conveyor": 491,
+    "power-node": 2,
+    "air-factory": 1,
+    "build3": 1,
+    "additive-reconstructor": 1,
+    "graphite-press": 10,
+    "combustion-generator": 7,
+    "silicon-smelter": 7,
+    "bridge-conveyor": 94,
+    "build1": 1,
+    "build2": 1
+  },
+  "received": {
+    "copper": 7854,
+    "lead": 6183,
+    "graphite": 1908,
+    "silicon": 2641
+  },
+  "radius": 195.9,
+  "remote": 44,
+  "flow": {
+    "copper": 5.063,
+    "lead": 4.067,
+    "graphite": 1.477,
+    "silicon": 1.62
+  },
+  "active": 55,
+  "shots": 0,
+  "sent": 24,
+  "squad": 12,
+  "dispatches": 3,
+  "invalid": {},
+  "shortages": {}
+}

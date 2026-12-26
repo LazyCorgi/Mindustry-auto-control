@@ -57,7 +57,7 @@ def select(rows, minimum=8):
         )
         candidates.append((score, key, stats))
     if not candidates:
-        raise ValueError("no policy with enough repeats")
+        return None  # The run is still worth preserving without a qualified candidate.
     _, key, stats = max(candidates)
     return dict(policy=json.loads(key), training=stats)
 

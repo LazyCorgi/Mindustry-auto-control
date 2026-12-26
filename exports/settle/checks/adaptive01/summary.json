@@ -1,0 +1,68 @@
+{
+  "no_outer": {
+    "episodes": 24,
+    "errors": 0,
+    "captures": 7,
+    "losses": 17,
+    "median_capture_tick": 109624,
+    "mean_tick": 102207.5,
+    "mean_peak_active": 26.88,
+    "mean_radius": 53.44,
+    "best_wave": 20,
+    "mean_received": {
+      "copper": 5880.21,
+      "lead": 3039.08,
+      "graphite": 1104.88,
+      "silicon": 0,
+      "titanium": 0
+    },
+    "mean_sent": 0,
+    "dispatched": 0,
+    "outer_started": 0,
+    "max_core_damage": 0
+  },
+  "outer": {
+    "episodes": 24,
+    "errors": 0,
+    "captures": 6,
+    "losses": 18,
+    "median_capture_tick": 110391.0,
+    "mean_tick": 102981.88,
+    "mean_peak_active": 30.29,
+    "mean_radius": 77.07,
+    "best_wave": 20,
+    "mean_received": {
+      "copper": 5911.21,
+      "lead": 3134.12,
+      "graphite": 1100.25,
+      "silicon": 0,
+      "titanium": 0
+    },
+    "mean_sent": 0,
+    "dispatched": 0,
+    "outer_started": 0,
+    "max_core_damage": 0
+  },
+  "adaptive": {
+    "episodes": 24,
+    "errors": 0,
+    "captures": 3,
+    "losses": 21,
+    "median_capture_tick": 109699,
+    "mean_tick": 102276.71,
+    "mean_peak_active": 28.88,
+    "mean_radius": 77.07,
+    "best_wave": 20,
+    "mean_received": {
+      "copper": 5872.29,
+      "lead": 3128.33,
+      "graphite": 1097.42,
+      "silicon": 0,
+      "titanium": 0
+    },
+    "mean_sent": 0,
+    "dispatched": 0,
+    "outer_started": 21,
+    "max_core_damage": 0
+  }
+}
