@@ -1,0 +1,18 @@
+{
+  "generations": 1108,
+  "sha256": "c51f49a90683d080cc9d3b04647537339bb497e3ba10d30e373ad8da1e2711d6",
+  "sources": [
+    "fa7d76c51863229555a8c3fcf2d82e094a5f1e81de21a673969059dfd968570a  build/autocontrol.jar",
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  flight/__init__.py",
+    "b668a05c77c6522c8058cf8dcdb64d76ad69536e8cdd4a64891e19e54d44ccdd  flight/base.py",
+    "ae203df62e2562d516e9ddaa1294482e62018998c7b9c343f4392c57a21699e9  flight/mission.py",
+    "6256ec65eb99362e88525a7e91c1c6bf55ef52fcfc4cd203a663c8cabc999fa6  flight/raid.py",
+    "9df933225585243de44f0e5facb047fc939395ebbae10299cc19788fac100016  flight/search.py",
+    "18850315f72698254b6cff992c98f2a5c5029c839437fe3a14ac6d816160fa9f  game_bridge/__init__.py",
+    "0b450e446daca67cefc06353b4a4ed1ba1ddf6c31a59cfc25eea82fef7ff599c  game_bridge/__main__.py",
+    "2cc56104c462d2ba1c0e6c4618cec2d4a435b6c2e8452cd396c1d044d317b3f2  game_bridge/campaign.py",
+    "af4129d85b3ff700ccd1d6b5f272b3fca8e4d64af5cfed1cdf7dfd122ece88d0  game_bridge/tiny.py",
+    "ffb81b56aa4377c3273952a6d10fd5682372a9a32a0ed0c02749ac717efe59bb  game_bridge/transport.py",
+    "faeaf247a8b622de940181a96cb21cb20692d3c3da4e8ac3f79cb4af5059aa6c  .cache/server-release.jar"
+  ]
+}

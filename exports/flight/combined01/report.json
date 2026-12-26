@@ -1,0 +1,30 @@
+{
+  "test/planetaryTerminal": {
+    "episodes": 68,
+    "errors": 0,
+    "captured": 0,
+    "cores": 0,
+    "damaged": 0,
+    "max_kills": 582
+  },
+  "train/planetaryTerminal": {
+    "episodes": 276,
+    "errors": 0,
+    "captured": 0,
+    "cores": 0,
+    "damaged": 0,
+    "max_kills": 773
+  },
+  "paired/planetaryTerminal": {
+    "complete": 34,
+    "incomplete": 0,
+    "baseline": 0,
+    "selected": 0,
+    "gains": 0,
+    "losses": 0,
+    "baseline_approach": 89.92911764705882,
+    "baseline_kills": 0,
+    "selected_approach": 38.82823529411765,
+    "selected_kills": 147.44117647058823
+  }
+}

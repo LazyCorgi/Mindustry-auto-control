@@ -1,0 +1,25 @@
+{
+  "generations": 177,
+  "sha256": "21a8930fe1c632bfa9169ea6767ad6491a8475036068fc9a2c83732505724cc8",
+  "sources": [
+    "739607ab3dfdf5f5a19356547d23e4ccc144144b5ed8999e77b3fff4d2133820  build/autocontrol.jar",
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  flight/__init__.py",
+    "f6178127135040052803b4c528553e48b542d04b6140cebd94f5537b1a083951  flight/assault.py",
+    "804371d4b5c9ee23b4b07cc963ee489a84219243a682a808c461eefe5359db69  flight/base.py",
+    "68817af49806991d53921c8b6c5aae6ce79157dab73beaf9530cfce6a423b537  flight/curriculum.py",
+    "09bb5b4fdf3698f80e6891a7930b48d7902db7b625b852adaeb1ec9b65976f10  flight/defense.py",
+    "77a3ca29175ca69f04a139b054265375638956f8cf25ea4562859d1e0c17548c  flight/mission.py",
+    "3db319ec16a32536f4017a719cb7c399a2a62fd98179b42ede74439f46cfb4b0  flight/raid.py",
+    "884381a8c5ce81f6db3f808924c8ef670086ea15b746fa572532c2022f9d7224  flight/replay.py",
+    "ee573734569d8c66f75495252d8e312921c9153b642a09def70a00b247d8c546  flight/report.py",
+    "4248f481413186a7ddeb7797c3141847e8871cb39f423ed4ace3fa7e8f594ee6  flight/search.py",
+    "a2c66e4c3317526a73f775b4e104be6c806213d87a37c698b96bc0a347ad8e8e  flight/terminal.py",
+    "faffe60f6e4b2cff3020ee7086de5346234c1af22a64de3d48cfede3b78fb182  flight/transfer.py",
+    "18850315f72698254b6cff992c98f2a5c5029c839437fe3a14ac6d816160fa9f  game_bridge/__init__.py",
+    "0b450e446daca67cefc06353b4a4ed1ba1ddf6c31a59cfc25eea82fef7ff599c  game_bridge/__main__.py",
+    "2cc56104c462d2ba1c0e6c4618cec2d4a435b6c2e8452cd396c1d044d317b3f2  game_bridge/campaign.py",
+    "af4129d85b3ff700ccd1d6b5f272b3fca8e4d64af5cfed1cdf7dfd122ece88d0  game_bridge/tiny.py",
+    "ffb81b56aa4377c3273952a6d10fd5682372a9a32a0ed0c02749ac717efe59bb  game_bridge/transport.py",
+    "faeaf247a8b622de940181a96cb21cb20692d3c3da4e8ac3f79cb4af5059aa6c  .cache/server-release.jar"
+  ]
+}

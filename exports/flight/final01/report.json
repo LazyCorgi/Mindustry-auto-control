@@ -1,0 +1,82 @@
+{
+  "test/extractionOutpost": {
+    "episodes": 40,
+    "errors": 0,
+    "captured": 15,
+    "cores": 70,
+    "damaged": 40,
+    "max_kills": 529
+  },
+  "test/fungalPass": {
+    "episodes": 40,
+    "errors": 0,
+    "captured": 40,
+    "cores": 80,
+    "damaged": 40,
+    "max_kills": 63
+  },
+  "test/infestedCanyons": {
+    "episodes": 40,
+    "errors": 0,
+    "captured": 29,
+    "cores": 109,
+    "damaged": 40,
+    "max_kills": 753
+  },
+  "test/overgrowth": {
+    "episodes": 40,
+    "errors": 0,
+    "captured": 20,
+    "cores": 20,
+    "damaged": 40,
+    "max_kills": 388
+  },
+  "test/perilousHarbor": {
+    "episodes": 40,
+    "errors": 0,
+    "captured": 10,
+    "cores": 77,
+    "damaged": 40,
+    "max_kills": 610
+  },
+  "paired/extractionOutpost": {
+    "complete": 20,
+    "incomplete": 0,
+    "baseline": 0,
+    "selected": 15,
+    "gains": 15,
+    "losses": 0
+  },
+  "paired/perilousHarbor": {
+    "complete": 20,
+    "incomplete": 0,
+    "baseline": 0,
+    "selected": 10,
+    "gains": 10,
+    "losses": 0
+  },
+  "paired/overgrowth": {
+    "complete": 20,
+    "incomplete": 0,
+    "baseline": 9,
+    "selected": 11,
+    "gains": 8,
+    "losses": 6
+  },
+  "paired/fungalPass": {
+    "complete": 20,
+    "incomplete": 0,
+    "baseline": 20,
+    "selected": 20,
+    "gains": 0,
+    "losses": 0
+  },
+  "paired/infestedCanyons": {
+    "complete": 20,
+    "incomplete": 0,
+    "baseline": 9,
+    "selected": 20,
+    "gains": 11,
+    "losses": 0
+  }
+}

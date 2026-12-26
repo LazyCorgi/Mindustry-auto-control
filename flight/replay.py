@@ -12,11 +12,14 @@ from .search import store
 DEFAULT = Path(__file__).resolve().parents[1] / "exports/flight/policy.json"
 
 
-def verify(folder, policies, seed, repeats):
+def verify(folder, policies, seed, repeats, limit=48000):
     folder.mkdir(parents=True, exist_ok=True)
     with ThreadPoolExecutor(2) as pool:
         for i, sector in enumerate(policies):
-            control = dict(BASE, portable=True) if policies[sector].get("portable") else BASE
+            control = dict(BASE, limit=limit)
+            if policies[sector].get("portable"):
+                control["portable"] = True
+            selected = dict(policies[sector], limit=limit)
             for k in range(repeats):
                 generation(
                     pool,
@@ -25,7 +28,7 @@ def verify(folder, policies, seed, repeats):
                     sector,
                     seed + k,
                     "eradication",
-                    [control, policies[sector]],
+                    [control, selected],
                     "test",
                 )
     store(folder / "done.json", dict(generations=len(policies) * repeats))
@@ -40,18 +43,30 @@ if __name__ == "__main__":
     group.add_argument("--verify", type=Path)
     p.add_argument("--repeats", type=int, default=12)
     p.add_argument("--trace", type=Path, help="New JSONL file for a single sector replay")
+    p.add_argument("--limit", type=int, default=48000, help="Maximum simulated ticks per episode")
     args = p.parse_args()
+    if args.limit < 1:
+        p.error("--limit must be positive")
     if args.verify and args.trace:
         p.error("--trace requires --sector")
     if args.repeats < 1:
         p.error("--repeats must be positive")
     policies = json.loads(args.policy.read_text())
     if args.verify:
-        verify(args.verify, policies, args.seed, args.repeats)
+        verify(args.verify, policies, args.seed, args.repeats, args.limit)
     elif args.sector in policies:
         if args.trace:
             args.trace.parent.mkdir(parents=True, exist_ok=True)
         with args.trace.open("x") if args.trace else nullcontext() as stream:
-            print(json.dumps(assault(args.sector, args.seed, log=stream, **policies[args.sector])))
+            print(
+                json.dumps(
+                    assault(
+                        args.sector,
+                        args.seed,
+                        log=stream,
+                        **dict(policies[args.sector], limit=args.limit),
+                    )
+                )
+            )
     else:
         p.error("No trained policy for this sector")

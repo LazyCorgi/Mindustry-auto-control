@@ -54,3 +54,27 @@ class PolicyTests(unittest.TestCase):
         self.assertEqual(result["cores"], 2)
         self.assertFalse(result["lost"])
         self.assertGreater(result["sent"], 0)
+
+    def test_archived_final_pairs(self):
+        import hashlib
+        from flight.report import batches
+
+        folder = DEFAULT.parent / "final01"
+        archive = folder / "episodes.jsonl.gz"
+        manifest = json.loads((folder / "manifest.json").read_text())
+        self.assertEqual(hashlib.sha256(archive.read_bytes()).hexdigest(), manifest["sha256"])
+        self.assertEqual(summarize(archive), json.loads((folder / "report.json").read_text()))
+        policies = json.loads(DEFAULT.read_text())
+        pairs = set()
+        for batch in batches(archive):
+            key = batch["sector"], batch["seed"]
+            self.assertNotIn(key, pairs)
+            pairs.add(key)
+            self.assertEqual(batch["policies"][1], policies[batch["sector"]])
+            self.assertEqual(batch["level"], "eradication")
+            self.assertEqual(len(batch["results"]), 2)
+            for row in batch["results"]:
+                self.assertNotIn("error", row)
+                self.assertEqual(row["seed"], batch["seed"])
+                self.assertLessEqual(row["tick"], 48000)
+        self.assertEqual(len(pairs), 100)

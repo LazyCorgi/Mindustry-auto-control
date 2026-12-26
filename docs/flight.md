@@ -2,6 +2,58 @@
 
 2026-12-25 开始。沿用 v160.8 校验、无界面引擎、固定步进、原生施工和战役补丁。新入口只依赖 Python 标准库和 game_bridge，不加载 trainer 或历史权重。旧实现保留在 Git 供复核。
 
+## 冻结部署版本与最终复验
+
+最终版本 [policy.json](../exports/flight/policy.json) 随仓库发布。下面所有结果均来自原版赛普罗独立开局，启用 RTS 进攻 AI、毁灭难度、全科技和预设物资。使用 17000000–17000019 的 20 个新种子，每张图每个种子各运行一次部署策略和一次对照。单局 48000 tick，上限前只认原生占领事件。对照固定为 14 架直飞、没有额外气旋，使用同类工厂和相同物资。Infested Canyons 两组都用海岸工厂，另四图两组都用核心周边布局。
+
+| 地图 | 对照占领 | 部署占领 | 部署失守 | 到达时限 | 胜局中位 tick |
+|---|---:|---:|---:|---:|---:|
+| Extraction Outpost | 0/20 | 15/20 | 0 | 5 | 43192 |
+| Perilous Harbor | 0/20 | 10/20 | 0 | 10 | 41731.5 |
+| Overgrowth | 9/20 | 11/20 | 0 | 9 | 43767 |
+| Fungal Pass | 20/20 | 20/20 | 0 | 0 | 12881.5 |
+| Infested Canyons | 9/20 | 20/20 | 0 | 0 | 37637.5 |
+| 合计 | 38/100 | 76/100 | 0 | 24 | |
+
+两组共 200 局，运行错误 0。部署独胜 44 对，对照独胜 6 对。部署名单由前面试验确定，只包括曾通关的地图。**不能把 76% 推广到全赛普罗。** 终端与 Naval Fortress 的失败未计入这五图统计。所有种子只是配对条件，游戏异步更新存在额外波动。
+
+[结果汇总](../exports/flight/final01/report.json) · [全部对局](../exports/flight/final01/episodes.jsonl.gz) · [冻结代码哈希](../exports/flight/final01/manifest.json)。归档的每行对应一个批次，test 的 results 数组按对照、部署的次序成对保存。
+
+```bash
+python3 -m flight.report exports/flight/final01/episodes.jsonl.gz
+python3 -m flight.replay --verify runs/new-final --seed 17000000 --repeats 20
+```
+
+## 延长对局的独立检查
+
+第二批另取 19000000–19000015，保持策略和对照不变，把上限改成 84000 tick。为单独观察延长时间的作用，在同一批日志里分别统计两个时刻的累计占领数。
+
+| 地图 | 直飞到 84000 | 部署到 48000 | 部署到 84000 | 部署失守 | 部署到时未占领 |
+|---|---:|---:|---:|---:|---:|
+| Extraction Outpost | 0 | 12 | 16 | 0 | 0 |
+| Perilous Harbor | 0 | 11 | 11 | 5 | 0 |
+| Overgrowth | 9 | 13 | 13 | 0 | 3 |
+| Fungal Pass | 16 | 16 | 16 | 0 | 0 |
+| Infested Canyons | 6 | 16 | 16 | 0 | 0 |
+| 合计 | 31/80 | 68/80 | 72/80 | 5 | 3 |
+
+同批只有 4 局在原上限后获胜，全部来自 Extraction Outpost。两批种子不同，不能将 76% 到 90% 的差距都归因于时限。默认保留 48000 tick。[逐局记录](../exports/flight/extended01/episodes.jsonl.gz) · [汇总](../exports/flight/extended01/report.json)
+
+```bash
+python3 -m flight.replay --verify runs/new-extended --seed 19000000 --repeats 16 --limit 84000
+```
+
+## 终端多批进攻结果
+
+| 搜索条件 | 训练局 | 毁灭测试配对 | 直飞距离 | 选定距离 | 选定平均摧毁建筑 | 选定失守 |
+|---|---:|---:|---:|---:|---:|---:|
+| Zenith，72000 tick | 894 | 84 | 90.15 | 35.45 | 273.18 | 80/84 |
+| 远程矿区与混合机群，93000 tick | 276 | 34 | 89.93 | 38.83 | 147.44 | 34/34 |
+
+距离为每局最靠近第一座敌方核心的六架 Zenith 各自最近距离的平均值，单位为格，再对完整配对取平均。两组训练和测试均未对任何敌方核心造成观测到的伤害。建筑损失可包含连锁爆炸。两组配置、预算不同，不能用此表隔离护航的因果效果。两组策略仅作实验留档，未纳入默认部署。
+
+[连续进攻归档](../exports/flight/terminal01/report.json) · [混合机群归档](../exports/flight/combined01/report.json)。下一轮应单独记录每轮攻击后存活的火力点、供电与修复状态，验证摧毁外围设施后能否持续扩大突破口。
+
 ## 条件和判据
 
 独立临时存档直接加载指定关卡，跳过解锁关卡和从前一关支付发射费用。使用全科技、核心核子和预置货物。13 种物品各 6000 件，精炼方案另带 6500 沙，清单在 flight/mission.py。赛普罗单项上限为核子容量 13000 的一半。产线、原料消耗、搬运、战斗、损毁、敌军脚本和占领由游戏运行。仅 exercise 入口设置 RTS 与难度，其余采用游戏初始规则。普通、困难、毁灭三档应分别读到敌军生命和造兵倍率 (1,1)、(1.25,1.5)、(1.5,2)。训练简报省略敌方非核心建筑，完整开局观测仍有建筑清单。
@@ -11,6 +63,8 @@
 ## 实验 01
 
 原版 planetaryTerminal，按离己方核心距离分别选择两个敌方核心。两条二级空军线生产 24 架 Horizon。每代用相同种子比较直飞、保留路线和新路线。新路线由极坐标采样、插入、删除和高斯扰动产生。评分优先占领、摧毁核心、核心伤害，随后考虑各机最近距离的均值和三分位数、建筑损失。到达距离由每 120 tick 采样及死亡坐标估算。单次出击结束就停止，不能完成多核心连续攻略。保留最后 10% 时间冻结路线，对照直飞。12 月 25 日 23:13:30 启动，计划 16 小时。首批八次手工试飞见 exports/flight/pilot.jsonl。
+
+本机时间 2026-12-25 23:13:30 至 12-26 15:14:00，持续约 16 小时。共 1108 代，训练 7504 局，毁灭难度留出 1360 局。两个目标各 340 对，按每架飞机离核心的最近距离取机群均值，再跨局平均。近端核心的距离从直飞 95.33 格降到 64.63 格，远端从 203.90 格降到 74.86 格。全部 8864 局均未伤到核心。[完整归档](../exports/flight/flight01/episodes.jsonl.gz) · [配对统计](../exports/flight/flight01/report.json)
 
 ## 实验 02
 
@@ -106,3 +160,8 @@ python3 -m flight.benchmark runs/trial-portable --seed 9200000 --repeats 12
 | Naval Fortress | 0/12 | 0/12 |
 
 [统一配置跨图复验](../exports/flight/portable01/report.json)共 72 局，运行错误 0。部署时只给 Infested Canyons 加用这一方案。示例[逐步日志](../exports/flight/infested-18000000.jsonl.gz)从独立开局执行到第 36645 tick 的占领事件。日志按 launch、step、dispatch、result 记录。step 的 actions 和 results 按顺序对应，tick 是执行后时刻。dispatch 是下一步准备下达的编队命令，实际提交还需核对后续 step。
+
+
+## 档案范围
+
+12 个正式批次合计 13118 局，包括搜索、对照、迁移和复验。各批记录均未出现运行错误。调试、测试和文件名带 pilot 的探索局另计。统计时每个批次只算一次，未把配对胜负、训练胜率和已筛选的部署成绩混合。批次为 flight01、assault01、transfer01、replay01、terminal01、sequence01、verification01、combined01、fortify01、portable01、final01、extended01。压缩日志复算结果和 SHA-256 均已核对。冻结源码和原始逐代数据保留在本机 runs 目录。早期控制器和旧实验环境可按 Git 提交复核。

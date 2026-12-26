@@ -1,0 +1,29 @@
+{
+  "generations": 86,
+  "sha256": "8c927a200f28c21f6d657e7425d3439a6b416373efb70e3dfd2a680cf90dc8ce",
+  "sources": [
+    "1cdd2ea2baa8af4e15528791fd8a03e5907095dcc7ecd589c36cd80a14b7c4e3  build/autocontrol.jar",
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  flight/__init__.py",
+    "b8d3bf3698c0f6af32cf736dacec5d37b78f0884b384ada29d8acb2d8f9585e6  flight/assault.py",
+    "804371d4b5c9ee23b4b07cc963ee489a84219243a682a808c461eefe5359db69  flight/base.py",
+    "68817af49806991d53921c8b6c5aae6ce79157dab73beaf9530cfce6a423b537  flight/curriculum.py",
+    "09bb5b4fdf3698f80e6891a7930b48d7902db7b625b852adaeb1ec9b65976f10  flight/defense.py",
+    "c854831f12a6535074f9dcae85a11903d2a815703b7b5126f277413bbb75cc15  flight/escort.py",
+    "765eb287adc445a4feebe4dc0cba4633c55b4f68480f5b767001320d5b73f25a  flight/mining.py",
+    "77a3ca29175ca69f04a139b054265375638956f8cf25ea4562859d1e0c17548c  flight/mission.py",
+    "3db319ec16a32536f4017a719cb7c399a2a62fd98179b42ede74439f46cfb4b0  flight/raid.py",
+    "884381a8c5ce81f6db3f808924c8ef670086ea15b746fa572532c2022f9d7224  flight/replay.py",
+    "ee573734569d8c66f75495252d8e312921c9153b642a09def70a00b247d8c546  flight/report.py",
+    "4248f481413186a7ddeb7797c3141847e8871cb39f423ed4ace3fa7e8f594ee6  flight/search.py",
+    "b73e9f258506ca0c6a6338db212776c6e4b348beca204455ced266fbcfc85df8  flight/sequence.py",
+    "b4379b6a3736be87ddcbe54550d5e74484c79ea6e055bbd1d33b0ba0f3c154a9  flight/terminal.py",
+    "faffe60f6e4b2cff3020ee7086de5346234c1af22a64de3d48cfede3b78fb182  flight/transfer.py",
+    "f42c35279ce46f49533d674bc3c637019ce55fa4cb01686d975aa2158175c69c  flight/upgrade.py",
+    "18850315f72698254b6cff992c98f2a5c5029c839437fe3a14ac6d816160fa9f  game_bridge/__init__.py",
+    "0b450e446daca67cefc06353b4a4ed1ba1ddf6c31a59cfc25eea82fef7ff599c  game_bridge/__main__.py",
+    "2cc56104c462d2ba1c0e6c4618cec2d4a435b6c2e8452cd396c1d044d317b3f2  game_bridge/campaign.py",
+    "af4129d85b3ff700ccd1d6b5f272b3fca8e4d64af5cfed1cdf7dfd122ece88d0  game_bridge/tiny.py",
+    "ffb81b56aa4377c3273952a6d10fd5682372a9a32a0ed0c02749ac717efe59bb  game_bridge/transport.py",
+    "faeaf247a8b622de940181a96cb21cb20692d3c3da4e8ac3f79cb4af5059aa6c  .cache/server-release.jar"
+  ]
+}
