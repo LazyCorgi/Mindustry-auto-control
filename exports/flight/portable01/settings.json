@@ -1,0 +1,17 @@
+{
+  "seed": 9200000,
+  "repeats": 12,
+  "policy": {
+    "size": 10,
+    "portable": true,
+    "reserve": 6
+  },
+  "sectors": [
+    "infestedCanyons",
+    "navalFortress",
+    "extractionOutpost",
+    "fungalPass",
+    "overgrowth",
+    "perilousHarbor"
+  ]
+}

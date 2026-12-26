@@ -1,0 +1,50 @@
+{
+  "transfer/extractionOutpost": {
+    "episodes": 12,
+    "errors": 0,
+    "captured": 7,
+    "cores": 30,
+    "damaged": 12,
+    "max_kills": 480
+  },
+  "transfer/fungalPass": {
+    "episodes": 12,
+    "errors": 0,
+    "captured": 12,
+    "cores": 24,
+    "damaged": 12,
+    "max_kills": 41
+  },
+  "transfer/infestedCanyons": {
+    "episodes": 12,
+    "errors": 0,
+    "captured": 12,
+    "cores": 36,
+    "damaged": 12,
+    "max_kills": 330
+  },
+  "transfer/navalFortress": {
+    "episodes": 12,
+    "errors": 0,
+    "captured": 0,
+    "cores": 0,
+    "damaged": 0,
+    "max_kills": 440
+  },
+  "transfer/overgrowth": {
+    "episodes": 12,
+    "errors": 0,
+    "captured": 6,
+    "cores": 6,
+    "damaged": 12,
+    "max_kills": 316
+  },
+  "transfer/perilousHarbor": {
+    "episodes": 12,
+    "errors": 0,
+    "captured": 2,
+    "cores": 16,
+    "damaged": 12,
+    "max_kills": 422
+  }
+}

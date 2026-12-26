@@ -8,6 +8,7 @@ from .mission import LocalWorker, launch
 from .mining import outpost
 from .portable import workshop, deliver
 from .raid import xy, cores
+from . import trace
 
 
 def assault(
@@ -28,6 +29,7 @@ def assault(
     follow_route=None,
     reserve=0,
     portable=False,
+    log=None,
 ):
     if escort and not mine:
         raise ValueError("escorts require the terminal outpost")
@@ -36,6 +38,27 @@ def assault(
     with LocalWorker(campaign=True, campaign_seed=seed) as worker:
         client, frame = launch(worker, difficulty, sector, refine, expand)
         o = frame["observation"]
+        trace.start(
+            log,
+            o,
+            seed,
+            dict(
+                size=size,
+                guns=guns,
+                reserve=reserve,
+                bend=bend,
+                plan=plan,
+                portable=portable,
+                difficulty=difficulty,
+                limit=limit,
+                refine=refine,
+                expand=expand,
+                mine=mine,
+                escort=escort,
+                routes=list((routes or {}).items()),
+                follow_route=follow_route,
+            ),
+        )
         origin = xy(o["core"])
         initial = cores(o)
         ranked = sorted(initial, key=lambda p: dist(origin, p))
@@ -77,6 +100,7 @@ def assault(
                 actions=actions,
                 ticks=min(60 if portable else (180 if issued else 480), limit - o["tick"]),
             )
+            trace.observe(log, r["observation"], actions, r["results"])
             invalid = [
                 (a, v)
                 for a, v in zip(actions, r["results"])
@@ -171,6 +195,17 @@ def assault(
                     ]
                 for i, (x, y) in enumerate([*path, target]):
                     actions.append(dict(kind="MOVE", ids=ids, x=x, y=y, append=i > 0))
+                trace.write(
+                    log,
+                    "dispatch",
+                    tick=o["tick"],
+                    target=target,
+                    threshold=size,
+                    ready=len(fresh),
+                    active=len(active),
+                    ids=ids,
+                    route=path,
+                )
                 peak = 0
                 issued.update(ids)
                 last_target = target
@@ -184,7 +219,7 @@ def assault(
                 and o["tick"] > waves[-1][0] + 4200
             ):
                 break
-        return dict(
+        result = dict(
             sector=sector,
             seed=seed,
             difficulty=difficulty,
@@ -217,6 +252,8 @@ def assault(
             remaining=o["stock"].get("silicon", 0),
             deaths=len(o["casualties"]),
         )
+        trace.write(log, "result", **result)
+        return result
 
 
 if __name__ == "__main__":

@@ -1,0 +1,34 @@
+{
+  "test/perilousHarbor": {
+    "episodes": 40,
+    "errors": 0,
+    "captured": 14,
+    "cores": 88,
+    "damaged": 40,
+    "max_kills": 589
+  },
+  "train/perilousHarbor": {
+    "episodes": 320,
+    "errors": 0,
+    "captured": 229,
+    "cores": 836,
+    "damaged": 314,
+    "max_kills": 675
+  },
+  "validation/perilousHarbor": {
+    "episodes": 30,
+    "errors": 0,
+    "captured": 20,
+    "cores": 80,
+    "damaged": 30,
+    "max_kills": 638
+  },
+  "paired/perilousHarbor": {
+    "complete": 20,
+    "incomplete": 0,
+    "baseline": 2,
+    "selected": 12,
+    "gains": 10,
+    "losses": 0
+  }
+}

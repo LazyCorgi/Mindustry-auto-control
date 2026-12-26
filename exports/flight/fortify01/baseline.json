@@ -1,0 +1,38 @@
+{
+  "extractionOutpost": {
+    "guns": 3,
+    "size": 12,
+    "plan": [
+      {
+        "rank": 0,
+        "size": 19,
+        "bend": 0.3
+      },
+      {
+        "rank": 1,
+        "size": 5,
+        "bend": 0.6
+      },
+      {
+        "rank": 2,
+        "size": 12,
+        "bend": -0.2
+      }
+    ]
+  },
+  "perilousHarbor": {
+    "size": 12,
+    "guns": 3,
+    "bend": -0.7
+  },
+  "overgrowth": {
+    "size": 22,
+    "guns": 1,
+    "bend": 0.6
+  },
+  "fungalPass": {
+    "size": 5,
+    "guns": 0,
+    "bend": 0.3
+  }
+}

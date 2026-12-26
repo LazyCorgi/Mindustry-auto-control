@@ -1,0 +1,60 @@
+{
+  "extractionOutpost": {
+    "guns": 3,
+    "size": 12,
+    "plan": [
+      {
+        "rank": 0,
+        "size": 19,
+        "bend": 0.3
+      },
+      {
+        "rank": 1,
+        "size": 5,
+        "bend": 0.6
+      },
+      {
+        "rank": 2,
+        "size": 12,
+        "bend": -0.2
+      }
+    ]
+  },
+  "perilousHarbor": {
+    "guns": 0,
+    "size": 12,
+    "plan": [
+      {
+        "rank": 2,
+        "size": 15,
+        "bend": 0.5
+      },
+      {
+        "rank": 0,
+        "size": 12,
+        "bend": 0.4
+      },
+      {
+        "rank": 1,
+        "size": 16,
+        "bend": -0.7
+      }
+    ],
+    "reserve": 5
+  },
+  "overgrowth": {
+    "size": 22,
+    "guns": 1,
+    "bend": 0.6
+  },
+  "fungalPass": {
+    "size": 5,
+    "guns": 0,
+    "bend": 0.3
+  },
+  "infestedCanyons": {
+    "size": 10,
+    "portable": true,
+    "reserve": 6
+  }
+}

@@ -43,3 +43,11 @@ with LocalWorker(campaign=True) as worker:
 ```
 
 要连接图形客户端，可用 `start_desktop(data, ipc, log_path, campaign=True)` 启动游戏，将返回的进程和 `ipc` 交给 `FileTransport(ipc, process)`，再把该传输传给同一个 `CampaignClient`。练习模式使用 `campaign=False` 和 `Environment`。调用方负责关闭游戏进程。每个桌面实例使用单独的 IPC 目录。战役持久配置应由单个控制器持有。
+
+## 单关训练扩展
+
+`exercise` 仅在无界面 worker 第一次开图时使用。请求字段为 sector、difficulty 和 supplies，返回格式同 open。初次部署用核心核子，载荷受赛普罗发射上限约束。调用方显式使用 unlock_tech，普通 open 保留原战役前置条件。实验用临时工作目录，不要与正式存档混用。
+
+- 观测的 rts、enemy_health、enemy_build 是引擎规则回读值。units 包含本队可下令单位的位置、类型、生命和载货数，casualties、destroyed 记录本局己方单位死亡与敌方建筑损毁。为节省流量，exercise 的 step 回包仅保留敌方核心，完整结构见 observe。
+- BUILD 的 filter 可指定卸载器物品。BREAK 走核心机拆除队列，限己方非核心建筑。CONFIG 传入 x、y、value，支持生产单位、卸载器和训练用微型处理器。LINK 用 x、y、to_x、to_y 设置同队、同类且在范围内的物品桥或质量驱动器。
+- MOVE 和 ATTACK 传入 ids 数组与目标 x、y，append 指示是否追加航点。命令由原生 Call.commandUnits 处理。返回 commanded 只表示已发出，执行情况需用后续观测判断。HAUL 从指定友方库存取料，仍通过核心机执行。

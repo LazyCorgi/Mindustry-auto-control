@@ -91,3 +91,18 @@ python3 -m flight.benchmark runs/trial-portable --seed 9200000 --repeats 12
 混合机群训练允许关闭护航。搜索项是首批路线、后续路线、出击规模、护航开关和初始气旋数。初始机群可以混编 Flare、Horizon 和 Zenith。候选与直飞对照都建远程矿区，单局 93000 tick。首批试跑发现低硅阈值会让刚出厂的单机连续出击，正式矿区版改为等待编队或产量停滞。因此上面第一条命令复跑的是修订版。
 
 海岸工厂试验使用固定布局在四个方向和半径 17 格内搜索空地。主机群从独立供电的产线出厂，核心机依据库存送原料。核心旁另选最多两座可把硅直接送进核心的坩埚。产线启动后才建设六座额外气旋。统一用 10 架阈值、直接航线，六图均不单独调参。Infested Canyons 和 Naval Fortress 未参与四图搜索，开发时用这两张图检查过地形并试跑过，不能算盲测。
+
+## 加固与跨地图复验
+
+单独对 Perilous Harbor 训练 40 轮。每轮 4 个候选各跑两局，再通过 10 个种子验证。把额外炮塔放到主产线开工后建设，重新学习分目标顺序、阈值和路线。最终方案先打最远核心，再打最近核心，最后攻击中间距离的核心，出击阈值依次为 15、12、16，追加 5 座气旋。20 个配对测试种子中，实验 02 参数占领 2 局，修订版占领 12 局。多个变量同时变化，不能把收益单独归因于炮塔数。[加固试验归档](../exports/flight/fortify01/report.json)
+
+| 固定海岸工厂方案 | 毁灭难度占领 | 至少伤到一座核心 |
+|---|---:|---:|
+| Infested Canyons | 12/12 | 12/12 |
+| Fungal Pass | 12/12 | 12/12 |
+| Extraction Outpost | 7/12 | 12/12 |
+| Overgrowth | 6/12 | 12/12 |
+| Perilous Harbor | 2/12 | 12/12 |
+| Naval Fortress | 0/12 | 0/12 |
+
+[统一配置跨图复验](../exports/flight/portable01/report.json)共 72 局，运行错误 0。部署时只给 Infested Canyons 加用这一方案。示例[逐步日志](../exports/flight/infested-18000000.jsonl.gz)从独立开局执行到第 36645 tick 的占领事件。日志按 launch、step、dispatch、result 记录。step 的 actions 和 results 按顺序对应，tick 是执行后时刻。dispatch 是下一步准备下达的编队命令，实际提交还需核对后续 step。

@@ -9,10 +9,11 @@ Linux、JDK 17、Python 3.12。首次构建校验游戏 JAR 并在需要时下�
 ```bash
 bash scripts/bootstrap.sh
 python3 -m flight.replay --sector fungalPass --seed 950000
+python3 -m flight.replay --sector infestedCanyons --seed 18000000 --trace runs/infested.jsonl
 python3 -m unittest discover -s tests -v
 ```
 
-可将关卡换成 `extractionOutpost`、`perilousHarbor` 或 `overgrowth`。每次创建临时无界面存档。默认使用毁灭难度、RTS 进攻 AI、全科技和预设发射物资，省略前置关卡与发射费用。只将游戏原生占领事件记作通关。程序输出逐局 JSON，包括出击时间、目标、派遣数量、核心损伤、占领和失守状态。
+可将关卡换成 `extractionOutpost`、`perilousHarbor`、`overgrowth` 或 `infestedCanyons`。每次创建临时无界面存档。可选的 `--trace` 需要新文件名，避免覆盖已有复盘。默认使用毁灭难度、RTS 进攻 AI、全科技和预设发射物资，省略前置关卡与发射费用。只将游戏原生占领事件记作通关。程序输出逐局 JSON，包括出击时间、目标、派遣数量、核心损伤、占领和失守状态。
 
 ## 训练与复验
 
