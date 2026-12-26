@@ -12,6 +12,8 @@ class EvidenceTests(unittest.TestCase):
     def test_published_training(self):
         for manifest in Path("exports/settle").glob("*/manifest.json"):
             m = json.loads(manifest.read_text())
+            source = manifest.with_name("source.tar.gz")
+            self.assertEqual(m["source_sha256"], hashlib.sha256(source.read_bytes()).hexdigest())
             archive = manifest.with_name("episodes.jsonl.gz")
             self.assertEqual(m["sha256"], hashlib.sha256(archive.read_bytes()).hexdigest())
             data = list(batches(archive))

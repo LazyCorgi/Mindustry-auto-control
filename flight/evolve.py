@@ -175,6 +175,41 @@ REAR_SPACE = dict(
 )
 
 
+SIEGE = dict(
+    COAST,
+    flight=0,
+    automate=True,
+    early=3,
+    press=0,
+    titanium=3,
+    duo=9,
+    scatter=5,
+    lancer=0,
+    ripple=0,
+    dy=-7,
+    dx=-2,
+    squad=4,
+    unit="flare",
+    command="ATTACK",
+    outer=2,
+)
+SIEGE_SPACE = dict(
+    copper=(8, 13),
+    lead=(5, 10),
+    early=(2, 5),
+    titanium=(1, 5),
+    duo=(5, 16),
+    scatter=(2, 8),
+    walls=(2, 10),
+    repair=(1, 5),
+    dx=(-6, 3),
+    dy=(-9, -3),
+    squad=(2, 8),
+    command=["ATTACK", "MOVE"],
+    route=[[], [[291, 155]], [[181, 57]], [[202, 219]]],
+)
+
+
 def mutate(rng, parent, space):
     p = dict(parent)
     for key in rng.sample(list(space), rng.randint(1, min(6, len(space)))):
@@ -203,6 +238,7 @@ def fitness(r):
         + 1e6 * r["cores"]
         + (100 if r["captured"] else 1000) * r["kills"]
         + (-r["tick"] if r["captured"] else r["tick"])
+        + (r.get("damage", 0) * 30 + r["sent"] * 950 if r["policy"].get("automate") else 0)
         + 0.4 * production
         + 10 * r["radius"]
         + 45 * r["active"]
@@ -217,7 +253,7 @@ def evaluate(args):
         return {**args, "error": repr(e)}
 
 
-def run(folder, hours, workers, seed, sector, limit, difficulty, advanced=False):
+def run(folder, hours, workers, seed, sector, limit, difficulty, advanced=False, siege=False):
     base, space = (PASS, PASS_SPACE) if sector == "fungalPass" else (DEFAULT, SPACE)
     if sector not in ("planetaryTerminal", "fungalPass"):
         base, space = GUARD, GUARD_SPACE
@@ -230,10 +266,16 @@ def run(folder, hours, workers, seed, sector, limit, difficulty, advanced=False)
             base, space = REAR, REAR_SPACE
         else:
             raise ValueError("no advanced policy for sector")
+    if siege:
+        if sector != "planetaryTerminal" or advanced:
+            raise ValueError("siege requires terminal only")
+        base, space = SIEGE, SIEGE_SPACE
     folder.mkdir(parents=True, exist_ok=True)
     cfg = dict(workers=workers, seed=seed, sector=sector, limit=limit, difficulty=difficulty)
     if advanced:
         cfg["advanced"] = True
+    if siege:
+        cfg["siege"] = True
     path = folder / "state.json"
     if path.exists():
         state = json.loads(path.read_text())
@@ -277,6 +319,7 @@ def run(folder, hours, workers, seed, sector, limit, difficulty, advanced=False)
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("folder", type=Path)
+    parser.add_argument("--siege", action="store_true")
     parser.add_argument("--advanced", action="store_true")
     parser.add_argument("--hours", type=float, default=16)
     parser.add_argument("--workers", type=int, default=6)

@@ -7,7 +7,7 @@ import json
 from math import dist
 from time import monotonic
 
-from .grid import Grid, xy, tiles
+from .grid import Grid, xy, tiles, build
 from .mission import launch, LocalWorker
 from .raid import cores
 from . import trace
@@ -154,6 +154,19 @@ class Builder:
     def __init__(self, f, p):
         self.g = Grid(f)
         self.g.lanes = lanes(f)
+        self.hangar = []
+        if p.get("automate") and f["observation"]["name"] == "planetaryTerminal":
+            x, y = self.g.center
+            self.hangar = [
+                build("air-factory", (x, y - 5)),
+                dict(build("unloader", (x, y - 3)), filter="silicon"),
+                build("power-node", (x - 2, y - 5)),
+                build("power-node", (x - 3, y - 1)),
+            ]
+            if all(tiles(xy(a), self.g.blocks[a["block"]]["size"]) <= self.g.free for a in self.hangar):
+                self.g.claim(self.hangar)
+            else:
+                self.hangar = []
         self.policy = p
         self.plan = projects(self.g, f["observation"], p)
         self.pending = []
@@ -169,6 +182,10 @@ class Builder:
         if o["queue"]:
             return []
         stock = Counter(o["stock"])
+        if self.hangar and not cost(self.g, self.hangar) - stock:
+            actions, self.hangar = self.hangar, []
+            self.sent.update({xy(a): a for a in actions})
+            return actions
         if (
             not o["attack"]
             and o["tick"] > (5000 if self.policy.get("rear") else 20000)
@@ -272,6 +289,7 @@ def play(
         army = Army(p, log)
         initial = {(xy(b), b["block"]) for b in o["structures"] if b["team"] == o["team"]}
         original = cores(o)
+        least = dict(original)
         peak = Counter()
         received = {}
         high = 0
@@ -315,6 +333,10 @@ def play(
             )
             if o["lost"]:
                 break
+            if original:
+                remaining = cores(o)
+                for pos in original:
+                    least[pos] = min(least[pos], remaining.get(pos, 0))
             received = o["received"]
             own = [b for b in o["structures"] if b["team"] == o["team"]]
             for b in own:
@@ -405,6 +427,7 @@ def play(
             ),
             sustained_count=sum(n >= sampled_ticks * 0.5 for n in activity.values()),
             cores=len(original) - len(cores(o)),
+            damage=sum(original[k] - v for k, v in least.items()),
             kills=len(o["destroyed"]),
             built=o["built"],
             skipped=o["skipped"],

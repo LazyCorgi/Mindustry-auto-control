@@ -1,0 +1,88 @@
+{
+  "config": {
+    "workers": 3,
+    "seed": 3700000,
+    "sector": "biomassFacility",
+    "limit": 130000,
+    "difficulty": "hard",
+    "advanced": true
+  },
+  "generations": 406,
+  "start": "2026-12-26T16:42:18.545856+00:00",
+  "elapsed": 10818.95,
+  "sha256": "2926a9f44387efe33c04c80279f378289feb9ddb9426d8cb91bdf70a72af1ef8",
+  "summary": {
+    "episodes": 1218,
+    "errors": 0,
+    "captures": 4,
+    "losses": 1214,
+    "median_capture_tick": 109675.5,
+    "mean_tick": 104368.54,
+    "mean_peak_active": 34.71,
+    "mean_radius": 97.77,
+    "best_wave": 20,
+    "mean_received": {
+      "copper": 5862.09,
+      "lead": 4243.12,
+      "graphite": 708.7,
+      "silicon": 0,
+      "titanium": 0
+    }
+  },
+  "candidate": {
+    "policy": {
+      "ammo": "graphite",
+      "arc": 4,
+      "artillery": 3,
+      "back": 10,
+      "batch": 148,
+      "battery": 10,
+      "command": "ATTACK",
+      "copper": 11,
+      "delay": 4,
+      "depth": 2,
+      "duo": 33,
+      "dx": 0,
+      "dy": 0,
+      "early": 0,
+      "fortify_at": 14,
+      "guards": 4,
+      "hail": 4,
+      "lead": 10,
+      "line": 6,
+      "mender": 3,
+      "outer": 5,
+      "power": 5,
+      "press": 2,
+      "rear": 3,
+      "rebuild": 180,
+      "repair": 4,
+      "reserve": 185,
+      "scatter": 2,
+      "service": 240,
+      "smelt": 2,
+      "squad": 18,
+      "unit": "dagger",
+      "walls": 10
+    },
+    "training": {
+      "episodes": 8,
+      "errors": 0,
+      "captures": 0,
+      "losses": 8,
+      "median_capture_tick": null,
+      "mean_tick": 111306.12,
+      "mean_peak_active": 39.25,
+      "mean_radius": 85.3,
+      "best_wave": 20,
+      "mean_received": {
+        "copper": 6415.5,
+        "lead": 5710.75,
+        "graphite": 571.25,
+        "silicon": 0,
+        "titanium": 0
+      }
+    }
+  },
+  "source_sha256": "0da53fbbfdfd9770869709d979a4547a16535bc4a9ecdc387dcb32f93fd2da99"
+}

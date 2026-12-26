@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 import gzip
 import hashlib
 import json
+import tarfile
 from pathlib import Path
 from statistics import mean, median
 
@@ -61,6 +62,38 @@ def select(rows, minimum=8):
     return dict(policy=json.loads(key), training=stats)
 
 
+def sources(run, out):
+    """Include source only. Game jars, profiles and executable build products stay local."""
+    code = run / "code"
+    paths = sorted(
+        p
+        for base in ("flight", "game_bridge")
+        for p in (code / base).rglob("*")
+        if p.is_file() and p.suffix in (".py", ".java", ".json")
+    )
+    for file in paths:
+        if file.suffix == ".py":
+            digest = hashlib.sha256(file.read_bytes()).hexdigest()
+            if (
+                f"{digest}  {file.relative_to(code)}"
+                not in (run / "sha256sum").read_text().splitlines()
+            ):
+                raise ValueError(f"source hash mismatch for {file}")
+    path = out / "source.tar.gz"
+    with (
+        path.open("wb") as raw,
+        gzip.GzipFile(filename="", fileobj=raw, mode="wb", mtime=0) as stream,
+        tarfile.open(fileobj=stream, mode="w|") as archive,
+    ):
+        for f in paths:
+            name = str(f.relative_to(code))
+            info = tarfile.TarInfo(name)
+            info.size = f.stat().st_size
+            with f.open("rb") as contents:
+                archive.addfile(info, contents)
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
 def export(run, out):
     state = json.loads((run / "data/state.json").read_text())
     if state["last"] < state["end"]:
@@ -94,6 +127,7 @@ def export(run, out):
         start=datetime.fromtimestamp(state["start"], timezone.utc).isoformat(),
         elapsed=round(state["last"] - state["start"], 2),
         sha256=hashlib.sha256(data.read_bytes()).hexdigest(),
+        source_sha256=sources(run, out),
         summary=summarize(rows),
         candidate=candidate,
     )
