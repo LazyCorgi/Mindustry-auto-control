@@ -141,6 +141,40 @@ FORT_SPACE = {
 }
 
 
+REAR = dict(
+    FORT,
+    rear=4,
+    back=6,
+    delay=12,
+    artillery=0,
+    line=5,
+    depth=4,
+    walls=12,
+    duo=27,
+    copper=11,
+    lead=7,
+    service=460,
+    reserve=170,
+    batch=150,
+    press=2,
+    scatter=2,
+)
+REAR_SPACE = dict(
+    FORT_SPACE,
+    rear=(2, 9),
+    back=(3, 11),
+    delay=(2, 15),
+    artillery=(0, 5),
+    line=(4, 9),
+    duo=(16, 34),
+    scatter=(1, 4),
+    depth=(2, 5),
+    reserve=(90, 225),
+    batch=(85, 190),
+    service=[240, 360, 480, 600],
+)
+
+
 def mutate(rng, parent, space):
     p = dict(parent)
     for key in rng.sample(list(space), rng.randint(1, min(6, len(space)))):
@@ -156,7 +190,13 @@ def fitness(r):
     if "error" in r:
         return -1e9
     if r.get("win_wave", 0) > 0 and not r["captured"]:
-        return 10000 * r["wave"] + 30 * r["active"] + 10 * r["radius"] - 20 * sum(r["invalid"].values())
+        return (
+            10000 * r["wave"]
+            + 0.35 * r["tick"]
+            + 30 * r["active"]
+            + 10 * r["radius"]
+            - 20 * sum(r["invalid"].values())
+        )
     production = sum(min(v, 3000) for v in r["received"].values())
     return (
         1e7 * r["captured"]
@@ -184,9 +224,12 @@ def run(folder, hours, workers, seed, sector, limit, difficulty, advanced=False)
         if sector in ("crateredBattleground", "biomassFacility"):
             base, space = FORT, FORT_SPACE
     if advanced:
-        if sector != "planetaryTerminal":
-            raise ValueError("advanced coastal training requires planetaryTerminal")
-        base, space = COAST, COAST_SPACE
+        if sector == "planetaryTerminal":
+            base, space = COAST, COAST_SPACE
+        elif sector in ("crateredBattleground", "biomassFacility"):
+            base, space = REAR, REAR_SPACE
+        else:
+            raise ValueError("no advanced policy for sector")
     folder.mkdir(parents=True, exist_ok=True)
     cfg = dict(workers=workers, seed=seed, sector=sector, limit=limit, difficulty=difficulty)
     if advanced:

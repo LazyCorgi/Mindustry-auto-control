@@ -48,6 +48,18 @@ def perimeter(g, p):
         if i < p["lead"] - 2:
             yield g.mine("lead")
         yield [place("duo", i, p["line"], ground)]
+        if 0 <= i - p.get("delay", 0) < p.get("rear", 0):
+            u, v = ground[0]
+            k = i - p.get("delay", 0)
+            offset = (1 if k % 2 else -1) * (3 + 3 * (k // 2))
+            back = p["back"] + (i % 3) * 2
+            yield [
+                g.nearby(
+                    (round(x - back * u - offset * v), round(y - back * v + offset * u)), "scatter"
+                )
+            ]
+        if i >= 8 and i - 8 < p.get("artillery", 0):
+            yield [place("hail", i - 8, -3, ground)]
         if i < p["scatter"]:
             yield [place("scatter", i, p["line"] - 3, air)]
         if i < p["press"]:

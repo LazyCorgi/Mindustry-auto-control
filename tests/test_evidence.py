@@ -46,3 +46,18 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(len(records), 72)
         self.assertEqual(len({(r["sector"], r["seed"], r["difficulty"]) for r in records}), 72)
         self.assertEqual(len({json.dumps(r["policy"], sort_keys=True) for r in records}), 1)
+
+    def test_equal_industrial_time(self):
+        paths = sorted(Path("exports/settle/industry").glob("*.json"))
+        self.assertEqual(len(paths), 12)
+        for path in paths:
+            batch = json.loads(path.read_text())
+            left, right = batch["results"]
+            self.assertEqual(left["policy"], right["policy"])
+            for enabled, row in enumerate((left, right)):
+                self.assertTrue(row["captured"])
+                self.assertEqual(row["seed"], batch["seed"])
+                self.assertEqual(row["expand_after"], bool(enabled))
+                self.assertEqual(row["tick"] - row["capture_tick"], batch["after"])
+                self.assertLessEqual(row["sustained_radius"], row["radius"])
+            self.assertGreater(right["sustained_radius"], left["sustained_radius"])

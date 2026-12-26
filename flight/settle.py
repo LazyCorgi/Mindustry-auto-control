@@ -145,6 +145,8 @@ def service(o, p):
         if ammo and available[ammo] >= 8:
             available[ammo] -= max(1, b["ammo_capacity"] // 2)
             actions.append(dict(kind="LOAD", x=b["x"], y=b["y"], item=ammo))
+    if p.get("rear") and any(u["flying"] for u in o["enemies"]):
+        actions.sort(key=lambda a: a["item"] != "lead")
     return actions
 
 
@@ -169,7 +171,7 @@ class Builder:
         stock = Counter(o["stock"])
         if (
             not o["attack"]
-            and o["tick"] > 20000
+            and o["tick"] > (5000 if self.policy.get("rear") else 20000)
             and stock["copper"] < self.policy.get("reserve", 35)
             and o["tick"] >= self.time
             and not any(dist(xy(u), self.g.center) < 30 for u in o["enemies"])
@@ -188,6 +190,12 @@ class Builder:
             live = {xy(b) for b in o["structures"] if b["team"] == o["team"]}
             repairs = []
             for pos, a in self.sent.items():
+                if (
+                    self.policy.get("rear")
+                    and a["block"] == "copper-wall-large"
+                    and stock["copper"] < 120
+                ):
+                    continue
                 if pos not in live and not cost(self.g, [a]) - stock:
                     repairs.append(a)
                     stock.subtract(cost(self.g, [a]))
@@ -252,6 +260,7 @@ def play(
     transport=None,
     debug=False,
     after=0,
+    expand_after=True,
 ):
     start = monotonic()
     p = {**DEFAULT, **(policy or {})}
@@ -274,7 +283,9 @@ def play(
         shots = {}
         capture_tick = None
         before = None
-        while o["tick"] < limit and not o["lost"]:
+        activity = Counter()
+        sampled_ticks = 0
+        while not o["lost"] and (o["tick"] < limit or (o["captured"] and capture_tick is None)):
             if o["captured"] and capture_tick is None:
                 capture_tick = o["tick"]
                 if not after:
@@ -282,13 +293,14 @@ def play(
                 before = dict(built=o["built"], received=received, radius=round(high, 1), active=score)
                 limit = capture_tick + after
                 bot.g = reopen(c.request("observe"), bot.g)
-                bot.plan = expand(bot.g)
+                bot.plan = expand(bot.g) if expand_after else iter(())
                 bot.pending = []
                 bot.done = False
-                trace.write(log, "expansion", tick=capture_tick, **before)
+                trace.write(log, "expansion", enabled=expand_after, tick=capture_tick, **before)
             actions = bot.act(o)
             if not o["captured"]:
                 actions += army.act(o, not actions and not o["queue"])
+            prior = o["tick"]
             r = c.request(
                 "step",
                 actions=actions,
@@ -317,6 +329,10 @@ def play(
                 or b.get("outputs")
                 and b.get("efficiency", 0) > 0
             ]
+            if capture_tick is not None:
+                sampled_ticks += o["tick"] - prior
+                for b in producing:
+                    activity[xy(b)] += o["tick"] - prior
             radius = max((dist(xy(b), bot.g.center) for b in producing), default=0)
             high = max(high, radius)
             remote.update(xy(b) for b in producing if dist(xy(b), bot.g.center) >= 40)
@@ -375,6 +391,19 @@ def play(
             captured=o["captured"],
             capture_tick=capture_tick or (o["tick"] if o["captured"] else None),
             before_expansion=before,
+            expand_after=expand_after if after else None,
+            sustained_radius=round(
+                max(
+                    (
+                        dist(pos, bot.g.center)
+                        for pos, n in activity.items()
+                        if n >= sampled_ticks * 0.5
+                    ),
+                    default=0,
+                ),
+                1,
+            ),
+            sustained_count=sum(n >= sampled_ticks * 0.5 for n in activity.values()),
             cores=len(original) - len(cores(o)),
             kills=len(o["destroyed"]),
             built=o["built"],

@@ -1,0 +1,76 @@
+{
+  "config": {
+    "workers": 4,
+    "seed": 3300000,
+    "sector": "stainedMountains",
+    "limit": 170000,
+    "difficulty": "eradication"
+  },
+  "generations": 740,
+  "start": "2026-12-26T10:57:23.292130+00:00",
+  "elapsed": 14419.28,
+  "sha256": "1d13192f50dac95fa5dfd3ede0cdebc1bcf6669288845039011a58c9970d2b69",
+  "summary": {
+    "episodes": 2960,
+    "errors": 0,
+    "captures": 0,
+    "losses": 2960,
+    "median_capture_tick": null,
+    "mean_tick": 55926.12,
+    "mean_peak_active": 21.45,
+    "mean_radius": 78.63,
+    "best_wave": 14,
+    "mean_received": {
+      "copper": 2131.17,
+      "lead": 2020.09,
+      "graphite": 103.66,
+      "silicon": 1.4,
+      "titanium": 0.57
+    }
+  },
+  "candidate": {
+    "policy": {
+      "ammo": "graphite",
+      "arc": 9,
+      "battery": 5,
+      "command": "ATTACK",
+      "copper": 12,
+      "duo": 21,
+      "dx": 0,
+      "dy": 0,
+      "early": 0,
+      "guards": 4,
+      "hail": 6,
+      "lead": 9,
+      "line": 13,
+      "mender": 3,
+      "outer": 2,
+      "power": 3,
+      "press": 1,
+      "repair": 1,
+      "scatter": 6,
+      "smelt": 2,
+      "squad": 18,
+      "unit": "dagger",
+      "walls": 16
+    },
+    "training": {
+      "episodes": 9,
+      "errors": 0,
+      "captures": 0,
+      "losses": 9,
+      "median_capture_tick": null,
+      "mean_tick": 59125.44,
+      "mean_peak_active": 21.89,
+      "mean_radius": 82.56,
+      "best_wave": 12,
+      "mean_received": {
+        "copper": 2597.22,
+        "lead": 2553.67,
+        "graphite": 45.11,
+        "silicon": 0,
+        "titanium": 0
+      }
+    }
+  }
+}
