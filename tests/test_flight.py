@@ -57,13 +57,20 @@ class FlightTests(unittest.TestCase):
 
     def test_empty_native_campaign(self):
         log = io.StringIO()
-        result = play("fungalPass", 1, PASS, limit=220000, log=log)
+        result = play("fungalPass", 1, PASS, limit=220000, log=log, after=36000)
         events = [json.loads(line) for line in log.getvalue().splitlines()]
         self.assertFalse(any(events[0]["stock"].values()))
         self.assertTrue(any(e["event"] == "dispatch" for e in events))
         self.assertTrue(events[-1]["captured"], result)
         self.assertEqual(result["cores"], 2)
         self.assertGreater(result["remote"], 0)
+        self.assertEqual(result["tick"] - result["capture_tick"], 36000)
+        self.assertGreater(result["radius"], 150)
+        self.assertGreater(
+            result["received"]["graphite"], result["before_expansion"]["received"]["graphite"]
+        )
+        self.assertGreater(result["peak"]["bridge-conveyor"], 30)
+        self.assertTrue(any("linked" in e.get("results", []) for e in events))
         for item in ("graphite", "silicon", "copper", "lead"):
             self.assertGreater(result["received"][item], 100)
         self.assertEqual(result["invalid"], {})

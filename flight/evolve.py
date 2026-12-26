@@ -42,6 +42,38 @@ PASS_SPACE = dict(
 )
 
 
+GUARD = dict(
+    line=7,
+    duo=16,
+    scatter=3,
+    press=3,
+    hail=9,
+    arc=4,
+    power=3,
+    battery=6,
+    repair=3,
+    copper=9,
+    lead=7,
+    outer=3,
+    walls=10,
+)
+GUARD_SPACE = dict(
+    line=(4, 17),
+    duo=(6, 25),
+    scatter=(1, 6),
+    press=(1, 5),
+    hail=(2, 14),
+    arc=(1, 9),
+    power=(1, 5),
+    battery=(1, 10),
+    repair=(1, 6),
+    copper=(5, 12),
+    lead=(3, 10),
+    outer=(1, 5),
+    walls=(0, 18),
+)
+
+
 def mutate(rng, parent, space):
     p = dict(parent)
     for key in rng.sample(list(space), rng.randint(1, min(6, len(space)))):
@@ -56,6 +88,8 @@ def mutate(rng, parent, space):
 def fitness(r):
     if "error" in r:
         return -1e9
+    if r.get("win_wave", 0) > 0 and not r["captured"]:
+        return 10000 * r["wave"] + 30 * r["active"] + 10 * r["radius"] - 20 * sum(r["invalid"].values())
     production = sum(min(v, 3000) for v in r["received"].values())
     return (
         1e7 * r["captured"]
@@ -78,6 +112,8 @@ def evaluate(args):
 
 def run(folder, hours, workers, seed, sector, limit, difficulty):
     base, space = (PASS, PASS_SPACE) if sector == "fungalPass" else (DEFAULT, SPACE)
+    if sector not in ("planetaryTerminal", "fungalPass"):
+        base, space = GUARD, GUARD_SPACE
     folder.mkdir(parents=True, exist_ok=True)
     cfg = dict(workers=workers, seed=seed, sector=sector, limit=limit, difficulty=difficulty)
     path = folder / "state.json"

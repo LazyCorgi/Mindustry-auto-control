@@ -11,6 +11,8 @@ from .grid import Grid, xy, tiles
 from .mission import launch, LocalWorker
 from .raid import cores
 from . import trace
+from .guard import perimeter, lanes
+from .expansion import reopen, expand
 from .army import Army, workshop
 
 
@@ -23,6 +25,9 @@ def cost(grid, orders):
 
 
 def projects(g, o, p):
+    if o["name"] not in ("planetaryTerminal", "fungalPass"):
+        yield from perimeter(g, p)
+        return
     if o["name"] == "fungalPass":
         g.free.difference_update(tiles((65, 27), 3) | tiles((68, 27), 3))
     for i in range(max(p["copper"], p["lead"])):
@@ -64,6 +69,9 @@ def projects(g, o, p):
 
 
 DEFAULT = dict(
+    power=3,
+    battery=4,
+    line=12,
     unit="dagger",
     squad=18,
     command="ATTACK",
@@ -89,6 +97,7 @@ DEFAULT = dict(
 
 def service(o, p):
     actions = []
+    available = Counter(o["stock"])
     for b in o["structures"]:
         if b["team"] != o["team"] or "ammo_capacity" not in b or b["ammo"] > b["ammo_capacity"] * 0.35:
             continue
@@ -97,7 +106,10 @@ def service(o, p):
         )
         if ammo == "graphite" and b["block"] == "salvo" and o["stock"][ammo] < 15:
             ammo = "copper"
-        if ammo and o["stock"][ammo] >= 8:
+        if b["block"] == "duo" and available["graphite"] > 50:
+            ammo = "graphite"
+        if ammo and available[ammo] >= 8:
+            available[ammo] -= max(1, b["ammo_capacity"] // 2)
             actions.append(dict(kind="LOAD", x=b["x"], y=b["y"], item=ammo))
     return actions
 
@@ -105,6 +117,7 @@ def service(o, p):
 class Builder:
     def __init__(self, f, p):
         self.g = Grid(f)
+        self.g.lanes = lanes(f)
         self.policy = p
         self.plan = projects(self.g, f["observation"], p)
         self.pending = []
@@ -120,12 +133,23 @@ class Builder:
         if o["queue"]:
             return []
         stock = Counter(o["stock"])
+        if (
+            not o["attack"]
+            and o["tick"] > 20000
+            and stock["copper"] < 35
+            and o["tick"] >= self.time
+            and not any(dist(xy(u), self.g.center) < 30 for u in o["enemies"])
+        ):
+            a = self.g.gather("copper", 110)
+            if a:
+                self.time = o["tick"] + 900
+                return [a]
         if o["tick"] >= self.time:
             self.time = o["tick"] + 480
             actions = service(o, self.policy)
             if actions:
                 return actions[:16]
-        if o["tick"] > 25000 and o["tick"] >= self.rebuild:
+        if o["tick"] > 10500 and o["tick"] >= self.rebuild:
             self.rebuild = o["tick"] + 720
             live = {xy(b) for b in o["structures"] if b["team"] == o["team"]}
             repairs = []
@@ -149,7 +173,9 @@ class Builder:
                 self.pending = [a for a in chunk if a]
                 self.timeout = o["tick"] + (
                     18000
-                    if any(a["block"].endswith(("factory", "reconstructor")) for a in self.pending)
+                    if any(
+                        a.get("block", "").endswith(("factory", "reconstructor")) for a in self.pending
+                    )
                     else 2100
                 )
                 if not self.pending:
@@ -159,7 +185,10 @@ class Builder:
             if not deficit:
                 self.pending = self.pending[len(orders) :]
                 for a in orders:
-                    if a["block"] not in ("mechanical-drill", "conveyor", "pneumatic-drill"):
+                    if a["kind"] == "BUILD" and (
+                        a["block"] not in ("mechanical-drill", "conveyor", "pneumatic-drill")
+                        or (not o["attack"] and dist(xy(a), self.g.center) < 45)
+                    ):
                         self.sent[xy(a)] = a
                 return orders
             for item, n in deficit.items():
@@ -187,6 +216,7 @@ def play(
     log=None,
     transport=None,
     debug=False,
+    after=0,
 ):
     start = monotonic()
     p = {**DEFAULT, **(policy or {})}
@@ -207,9 +237,23 @@ def play(
         samples = []
         last = -3000
         shots = {}
-        while o["tick"] < limit and not o["lost"] and not o["captured"]:
+        capture_tick = None
+        before = None
+        while o["tick"] < limit and not o["lost"]:
+            if o["captured"] and capture_tick is None:
+                capture_tick = o["tick"]
+                if not after:
+                    break
+                before = dict(built=o["built"], received=received, radius=round(high, 1), active=score)
+                limit = capture_tick + after
+                bot.g = reopen(c.request("observe"), bot.g)
+                bot.plan = expand(bot.g)
+                bot.pending = []
+                bot.done = False
+                trace.write(log, "expansion", tick=capture_tick, **before)
             actions = bot.act(o)
-            actions += army.act(o, not actions and not o["queue"])
+            if not o["captured"]:
+                actions += army.act(o, not actions and not o["queue"])
             r = c.request(
                 "step",
                 actions=actions,
@@ -291,8 +335,11 @@ def play(
             seconds=round(monotonic() - start, 2),
             tick=o["tick"],
             wave=o["wave"],
+            win_wave=o["win_wave"],
             lost=o["lost"],
             captured=o["captured"],
+            capture_tick=capture_tick or (o["tick"] if o["captured"] else None),
+            before_expansion=before,
             cores=len(original) - len(cores(o)),
             kills=len(o["destroyed"]),
             built=o["built"],

@@ -52,12 +52,15 @@ def main():
     group.add_argument("--verify", type=Path)
     p.add_argument("--policy", type=Path, default=DEFAULT)
     p.add_argument("--limit", type=int, default=220000)
+    p.add_argument("--after", type=int, default=0, help="Additional industrial ticks after capture")
     p.add_argument("--seed", type=int, default=1)
     p.add_argument("--difficulty", choices=["normal", "hard", "eradication"], default="eradication")
     p.add_argument("--repeats", type=int, default=12)
     p.add_argument("--desktop", type=Path)
     p.add_argument("--trace", type=Path)
     args = p.parse_args()
+    if args.after < 0 or args.after and args.verify:
+        p.error("--after requires a single sector and nonnegative ticks")
     if min(args.limit, args.repeats) < 1:
         p.error("budgets must be positive")
     policies = json.loads(args.policy.read_text())
@@ -81,6 +84,7 @@ def main():
                 args.difficulty,
                 log,
                 transport,
+                after=args.after,
             )
             print(json.dumps(result), flush=True)
 
