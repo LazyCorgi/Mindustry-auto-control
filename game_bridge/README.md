@@ -46,7 +46,7 @@ with LocalWorker(campaign=True) as worker:
 
 ## 单关训练扩展
 
-`exercise` 用于无界面 worker 或桌面桥的首次开图，目标关卡须无现有存档。请求字段为 sector、difficulty 和 supplies，返回格式同 open。初次部署用核心核子，载荷受赛普罗发射上限约束。调用方显式使用 unlock_tech，普通 open 保留原战役前置条件。实验用临时工作目录，不要与正式存档混用。
+`exercise` 用于无界面 worker 或桌面桥的首次开图，目标关卡须无现有存档。请求字段为 sector、difficulty 和 supplies，返回格式同 open。初次部署用核心核子。训练必须传空载荷，非零物资返回 empty-launch-required，建造 landing-pad 返回 unsupported-block。普通 open 继续遵循战役发射规则。map.ground 中的点表示地板允许铺设地面设施，结合 terrain 排除静态墙和黑暗区，浅水也可以铺带。调用方显式使用 unlock_tech，普通 open 保留原战役前置条件。实验用临时工作目录，不要与正式存档混用。
 
 - 观测的 rts、enemy_health、enemy_build 是引擎规则回读值。units 包含本队可下令单位的位置、类型、生命和载货数，casualties、destroyed 记录本局己方单位死亡与敌方建筑损毁。为节省流量，exercise 的 step 回包仅保留敌方核心，完整结构见 observe。
 - BUILD 的 filter 可指定卸载器物品。BREAK 走核心机拆除队列，限己方非核心建筑。CONFIG 传入 x、y、value，支持生产单位、卸载器和训练用微型处理器。LINK 用 x、y、to_x、to_y 设置同队、同类且在范围内的物品桥或质量驱动器。

@@ -1,58 +1,69 @@
+import io
+import json
 import unittest
 from random import Random
-
-from flight.base import prepare, footprint, exit_tile
-from flight.defense import emplacements
-from flight.raid import cores
+from game_bridge.campaign import CampaignClient
 from flight.mission import LocalWorker, launch
-from flight.search import propose
-from flight.curriculum import reward
+from flight.grid import Grid, xy, tiles, DIR
+from flight.evolve import mutate, fitness, PASS, PASS_SPACE
+from flight.settle import play
 
 
 class FlightTests(unittest.TestCase):
-    def test_candidate_bounds_and_parent_immutability(self):
-        rng = Random(3)
-        parents = [[[7, 8], [28, 30]]]
-        for i in range(500):
-            route = propose(rng, parents, ((10, 10), (40, 30), (50, 36)))
-            self.assertTrue(all(2 <= x < 48 and 2 <= y < 34 for x, y in route))
-        self.assertEqual(parents, [[[7, 8], [28, 30]]])
+    def test_mutation(self):
+        parent = dict(PASS)
+        rng = Random(9)
+        for _ in range(100):
+            child = mutate(rng, parent, PASS_SPACE)
+            self.assertTrue(8 <= child["squad"] <= 24)
+        self.assertEqual(parent, PASS)
+        self.assertLess(fitness({"error": "timeout"}), 0)
 
-    def test_capture_priority(self):
-        row = dict(captured=False, cores=3, damage=3, kills=500, lost=False, tick=100, remaining=6000)
-        self.assertGreater(reward(dict(row, captured=True, tick=48000)), reward(row))
-        self.assertLess(reward({"error": "timeout"}), reward(dict(row, lost=True)))
-
-    def test_overgrowth_exit(self):
-        with LocalWorker(campaign=True, campaign_seed=1) as worker:
-            _, frame = launch(worker, sector="overgrowth", refine=True)
-            _, builds, _ = prepare(frame, True)
-            producer = next(a for a in builds if a["block"] == "multiplicative-reconstructor")
-            port = exit_tile(producer, 5)
-            guns = emplacements(frame, builds, 4)
-            self.assertEqual(len(guns), 4)
-            for gun in guns:
-                self.assertNotIn(port, footprint(gun, 3))
-
-    def test_native_launch(self):
+    def test_constraints(self):
         with LocalWorker(campaign=True, campaign_seed=24) as worker:
-            client, frame = launch(worker, refine=True)
+            client = CampaignClient(worker, True)
+            with self.assertRaisesRegex(RuntimeError, "empty-launch-required"):
+                client.request("exercise", sector="fungalPass", supplies={"copper": 1})
+        with LocalWorker(campaign=True, campaign_seed=24) as worker:
+            client, frame = launch(worker)
             o = frame["observation"]
+            self.assertFalse(any(o["stock"].values()))
             self.assertEqual((o["rts"], o["enemy_health"], o["enemy_build"]), (True, 1.5, 2))
-            self.assertEqual(len(cores(o)), 2)
-            self.assertEqual(o["stock"]["sand"], 6500)
-            clear, builds, _ = prepare(frame, True)
-            self.assertEqual(clear, [])
-            seen = footprint(o["core"], o["core"]["size"])
-            for action in builds:
-                tiles = footprint(action, frame["catalog"]["blocks"][action["block"]]["size"])
-                self.assertFalse(tiles & seen)
-                seen |= tiles
-            with self.assertRaisesRegex(RuntimeError, "fresh-headless-worker-required"):
-                client.request("exercise", sector="fungalPass")
             self.assertEqual(
                 client.request(
-                    "step", ticks=1, actions=[dict(kind="BREAK", x=o["core"]["x"], y=o["core"]["y"])]
+                    "step", ticks=1, actions=[dict(kind="BUILD", block="landing-pad", x=336, y=90)]
                 )["results"],
-                ["invalid-break"],
+                ["unsupported-block"],
             )
+            g = Grid(frame)
+            occupied = set(g.taken)
+            for item in ["copper", "lead"] * 5:
+                for a in g.mine(item):
+                    footprint = tiles(xy(a), g.blocks[a["block"]]["size"])
+                    self.assertFalse(footprint & occupied)
+                    occupied.update(footprint)
+                    if a["block"] == "conveyor":
+                        dx, dy = DIR[a["rotation"]]
+                        self.assertEqual(g.tree[xy(a)], (a["x"] + dx, a["y"] + dy))
+            self.assertTrue(g.tree)
+            for start in g.tree:
+                pos = start
+                for _ in range(len(g.tree) + 1):
+                    if pos in g.core:
+                        break
+                    self.assertLessEqual(g.load[pos], 3.6)
+                    pos = g.tree[pos]
+                self.assertIn(pos, g.core)
+
+    def test_empty_native_campaign(self):
+        log = io.StringIO()
+        result = play("fungalPass", 1, PASS, limit=220000, log=log)
+        events = [json.loads(line) for line in log.getvalue().splitlines()]
+        self.assertFalse(any(events[0]["stock"].values()))
+        self.assertTrue(any(e["event"] == "dispatch" for e in events))
+        self.assertTrue(events[-1]["captured"], result)
+        self.assertEqual(result["cores"], 2)
+        self.assertGreater(result["remote"], 0)
+        for item in ("graphite", "silicon", "copper", "lead"):
+            self.assertGreater(result["received"][item], 100)
+        self.assertEqual(result["invalid"], {})

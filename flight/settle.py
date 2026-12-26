@@ -1,0 +1,327 @@
+"""Closed-loop construction, turret service and industrial accounting."""
+
+import argparse
+from collections import Counter
+from contextlib import nullcontext
+import json
+from math import dist
+from time import monotonic
+
+from .grid import Grid, xy, tiles
+from .mission import launch, LocalWorker
+from .raid import cores
+from . import trace
+from .army import Army, workshop
+
+
+def cost(grid, orders):
+    result = Counter()
+    for a in orders:
+        if a["kind"] == "BUILD":
+            result.update(grid.blocks[a["block"]]["cost"])
+    return result
+
+
+def projects(g, o, p):
+    if o["name"] == "fungalPass":
+        g.free.difference_update(tiles((65, 27), 3) | tiles((68, 27), 3))
+    for i in range(max(p["copper"], p["lead"])):
+        if i < p["copper"]:
+            yield g.mine("copper")
+        if i < p["lead"]:
+            yield g.mine("lead")
+    if o["name"] == "fungalPass":
+        g.free.update(tiles((65, 27), 3) | tiles((68, 27), 3))
+        yield from workshop(g, p)
+        return
+    for i in range(p["early"]):
+        yield g.refine("silicon")
+    for i in range(p["press"]):
+        yield g.refine("graphite")
+    for i in range(p["smelt"]):
+        yield g.refine("silicon")
+    if o["name"] == "planetaryTerminal":
+        for pos in [(335, 98), (339, 101), (321, 105), (330, 106), (340, 105), (344, 112), (313, 84)]:
+            yield [g.nearby(pos, "power-node")]
+        for i in range(p["repair"]):
+            yield [g.nearby((336 + i, 98), "mender")]
+        x, y = 343 + p["dx"], 109 + p["dy"]
+        for i in range(p["walls"]):
+            yield [g.nearby((346 - i % 8 * 2, 117 - 2 * (i // 8)), "copper-wall-large", 5)]
+        for i in range(max(p["arc"], p["hail"], p["scatter"], p["duo"], p["mender"])):
+            for block, point in [
+                ("arc", (x - i % 4, y + 4)),
+                ("duo", (x + 2 - i % 5, y + 2)),
+                ("mender", (x - i % 3 * 4, y + 3)),
+                ("scatter", [(327, 105), (341, 105), (317, 94), (335, 105)][i % 4]),
+                ("hail", (x - i % 5 * 2, y - 3)),
+            ]:
+                if i < p[block]:
+                    yield [g.nearby(point, block)]
+    for i in range(p["outer"]):
+        for item in ("copper", "lead", "titanium", "coal"):
+            yield g.mine(item, 45 + i * 18)
+
+
+DEFAULT = dict(
+    unit="dagger",
+    squad=18,
+    command="ATTACK",
+    guards=4,
+    early=0,
+    repair=2,
+    walls=6,
+    duo=5,
+    mender=3,
+    copper=7,
+    lead=6,
+    press=2,
+    smelt=2,
+    arc=5,
+    hail=4,
+    scatter=2,
+    dx=0,
+    dy=0,
+    outer=4,
+    ammo="graphite",
+)
+
+
+def service(o, p):
+    actions = []
+    for b in o["structures"]:
+        if b["team"] != o["team"] or "ammo_capacity" not in b or b["ammo"] > b["ammo_capacity"] * 0.35:
+            continue
+        ammo = {"scatter": "lead", "duo": "copper", "hail": "graphite", "salvo": p["ammo"]}.get(
+            b["block"]
+        )
+        if ammo == "graphite" and b["block"] == "salvo" and o["stock"][ammo] < 15:
+            ammo = "copper"
+        if ammo and o["stock"][ammo] >= 8:
+            actions.append(dict(kind="LOAD", x=b["x"], y=b["y"], item=ammo))
+    return actions
+
+
+class Builder:
+    def __init__(self, f, p):
+        self.g = Grid(f)
+        self.policy = p
+        self.plan = projects(self.g, f["observation"], p)
+        self.pending = []
+        self.done = False
+        self.timeout = 0
+        self.gatherers = {k: self.g.gather(k, 1) for k in ["copper", "lead"]}
+        self.sent = {}
+        self.rebuild = 0
+        self.failed = Counter()
+        self.time = 0
+
+    def act(self, o):
+        if o["queue"]:
+            return []
+        stock = Counter(o["stock"])
+        if o["tick"] >= self.time:
+            self.time = o["tick"] + 480
+            actions = service(o, self.policy)
+            if actions:
+                return actions[:16]
+        if o["tick"] > 25000 and o["tick"] >= self.rebuild:
+            self.rebuild = o["tick"] + 720
+            live = {xy(b) for b in o["structures"] if b["team"] == o["team"]}
+            repairs = []
+            for pos, a in self.sent.items():
+                if pos not in live and not cost(self.g, [a]) - stock:
+                    repairs.append(a)
+                    stock.subtract(cost(self.g, [a]))
+                    if len(repairs) >= 10:
+                        break
+            if repairs:
+                return repairs
+        occupied = {
+            p for b in o["structures"] if b["team"] == o["team"] for p in tiles(xy(b), b["size"])
+        }
+        for _ in range(50):
+            if not self.pending:
+                chunk = next(self.plan, None)
+                if chunk is None:
+                    self.done = True
+                    return []
+                self.pending = [a for a in chunk if a]
+                self.timeout = o["tick"] + (
+                    18000
+                    if any(a["block"].endswith(("factory", "reconstructor")) for a in self.pending)
+                    else 2100
+                )
+                if not self.pending:
+                    continue
+            orders = self.pending[:90]
+            deficit = cost(self.g, orders) - stock
+            if not deficit:
+                self.pending = self.pending[len(orders) :]
+                for a in orders:
+                    if a["block"] not in ("mechanical-drill", "conveyor", "pneumatic-drill"):
+                        self.sent[xy(a)] = a
+                return orders
+            for item, n in deficit.items():
+                if item not in self.gatherers:
+                    continue
+                a = self.gatherers[item]
+                if not a or xy(a) in occupied:
+                    a = self.g.gather(item, 1)
+                    self.gatherers[item] = a
+                if a and (n > 18 or not o["received"].get(item)):
+                    return [dict(a, count=min(220, n + 65))]
+            if o["tick"] < self.timeout:
+                return []
+            self.failed.update(deficit.keys())
+            self.pending = []
+        return []
+
+
+def play(
+    sector,
+    seed,
+    policy=None,
+    limit=48000,
+    difficulty="eradication",
+    log=None,
+    transport=None,
+    debug=False,
+):
+    start = monotonic()
+    p = {**DEFAULT, **(policy or {})}
+    with nullcontext(transport) if transport else LocalWorker(campaign=True, campaign_seed=seed) as w:
+        c, f = launch(w, difficulty, sector)
+        o = f["observation"]
+        trace.start(log, o, seed, p)
+        bot = Builder(f, p)
+        army = Army(p, log)
+        initial = {(xy(b), b["block"]) for b in o["structures"] if b["team"] == o["team"]}
+        original = cores(o)
+        peak = Counter()
+        received = {}
+        high = 0
+        score = 0
+        invalid = Counter()
+        remote = set()
+        samples = []
+        last = -3000
+        shots = {}
+        while o["tick"] < limit and not o["lost"] and not o["captured"]:
+            actions = bot.act(o)
+            actions += army.act(o, not actions and not o["queue"])
+            r = c.request(
+                "step",
+                actions=actions,
+                ticks=min(
+                    180 if not bot.done or o["enemies"] or army.max_squad else 360, limit - o["tick"]
+                ),
+            )
+            o = r["observation"]
+            trace.observe(log, o, actions, r["results"])
+            invalid.update(
+                v for v in r["results"] if v not in {"queued", "commanded", "configured", "linked"}
+            )
+            if o["lost"]:
+                break
+            received = o["received"]
+            own = [b for b in o["structures"] if b["team"] == o["team"]]
+            for b in own:
+                if "shots" in b:
+                    shots[xy(b)] = b["shots"]
+            new = [b for b in own if (xy(b), b["block"]) not in initial]
+            producing = [
+                b
+                for b in new
+                if b.get("drill_rate", 0) > 0
+                and not b["output_blocked"]
+                or b.get("outputs")
+                and b.get("efficiency", 0) > 0
+            ]
+            radius = max((dist(xy(b), bot.g.center) for b in producing), default=0)
+            high = max(high, radius)
+            remote.update(xy(b) for b in producing if dist(xy(b), bot.g.center) >= 40)
+            if not samples or o["tick"] - samples[-1][0] >= 3600:
+                samples.append((o["tick"], received))
+            peak |= Counter(b["block"] for b in new)
+            score = max(score, len(producing))
+            if debug and o["tick"] > 31000 and o["tick"] % 540 == 0:
+                print(
+                    "incoming",
+                    [
+                        (u["type"], round(u["x"]), round(u["y"]))
+                        for u in o["enemies"]
+                        if dist(xy(u), bot.g.center) < 50
+                    ][:15],
+                    flush=True,
+                )
+            if debug and o["tick"] >= last + 3000:
+                last = o["tick"]
+                if sector == "fungalPass":
+                    print(
+                        "army",
+                        len(o["units"]),
+                        cores(o),
+                        [
+                            (b["block"], xy(b), b["power"], b.get("inventory"), b.get("config"))
+                            for b in own
+                            if b["block"].endswith("factory") or b["block"] == "additive-reconstructor"
+                        ],
+                    )
+                print(
+                    o["tick"],
+                    o["wave"],
+                    o["core"]["health"],
+                    o["last"],
+                    o["built"],
+                    o["skipped"],
+                    {k: v for k, v in o["stock"].items() if v},
+                    received,
+                    len(producing),
+                    round(radius),
+                    sum(shots.values()),
+                    Counter(b["type"] for b in o["enemies"] if dist(xy(b), bot.g.center) < 48),
+                    flush=True,
+                )
+        return dict(
+            sector=sector,
+            seed=seed,
+            difficulty=difficulty,
+            policy=p,
+            seconds=round(monotonic() - start, 2),
+            tick=o["tick"],
+            wave=o["wave"],
+            lost=o["lost"],
+            captured=o["captured"],
+            cores=len(original) - len(cores(o)),
+            kills=len(o["destroyed"]),
+            built=o["built"],
+            skipped=o["skipped"],
+            peak=peak,
+            received=received,
+            radius=round(high, 1),
+            remote=len(remote),
+            flow={
+                k: round(60 * (v - samples[-3][1].get(k, 0)) / (o["tick"] - samples[-3][0]), 3)
+                for k, v in received.items()
+            }
+            if len(samples) >= 3
+            else {},
+            active=score,
+            shots=sum(shots.values()),
+            sent=army.total,
+            squad=army.max_squad,
+            dispatches=army.dispatches,
+            invalid=invalid,
+            shortages=bot.failed,
+        )
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("sector")
+    parser.add_argument("--seed", type=int, default=1)
+    parser.add_argument("--limit", type=int, default=48000)
+    parser.add_argument("--policy", type=json.loads, default={})
+    args = parser.parse_args()
+    print(json.dumps(play(**vars(args), debug=True)))

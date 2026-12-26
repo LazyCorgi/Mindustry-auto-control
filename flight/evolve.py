@@ -1,0 +1,135 @@
+"""Seed-paired selection with immutable per-generation evidence and restartable state."""
+
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+import json
+from pathlib import Path
+from random import Random
+from time import time
+from .settle import play, DEFAULT
+from .search import store
+
+SPACE = dict(
+    copper=(6, 14),
+    lead=(4, 11),
+    press=(1, 6),
+    smelt=(0, 3),
+    early=(0, 2),
+    repair=(0, 5),
+    arc=(0, 12),
+    hail=(1, 14),
+    scatter=(1, 7),
+    dx=(-10, 6),
+    dy=(-6, 5),
+    outer=(1, 5),
+    walls=(0, 16),
+    duo=(1, 22),
+    mender=(0, 6),
+    ammo=["graphite", "copper"],
+)
+
+
+PASS = dict(unit="horizon", squad=14, command="ATTACK", guards=2, copper=7, lead=6, press=3, outer=3)
+PASS_SPACE = dict(
+    squad=(8, 24),
+    guards=(0, 5),
+    copper=(3, 8),
+    lead=(2, 7),
+    press=(1, 3),
+    outer=(1, 4),
+    route=[[], [[138, 150]], [[110, 164]], [[88, 161], [111, 178]]],
+    command=["ATTACK", "MOVE"],
+)
+
+
+def mutate(rng, parent, space):
+    p = dict(parent)
+    for key in rng.sample(list(space), rng.randint(1, min(6, len(space)))):
+        bounds = space[key]
+        if isinstance(bounds, list):
+            p[key] = rng.choice(bounds)
+        else:
+            p[key] = rng.randint(*bounds)
+    return p
+
+
+def fitness(r):
+    if "error" in r:
+        return -1e9
+    production = sum(min(v, 3000) for v in r["received"].values())
+    return (
+        1e7 * r["captured"]
+        + 1e6 * r["cores"]
+        + (100 if r["captured"] else 1000) * r["kills"]
+        + (-r["tick"] if r["captured"] else r["tick"])
+        + 0.4 * production
+        + 10 * r["radius"]
+        + 45 * r["active"]
+        - 10 * sum(r["invalid"].values())
+    )
+
+
+def evaluate(args):
+    try:
+        return play(**args)
+    except Exception as e:
+        return {**args, "error": repr(e)}
+
+
+def run(folder, hours, workers, seed, sector, limit, difficulty):
+    base, space = (PASS, PASS_SPACE) if sector == "fungalPass" else (DEFAULT, SPACE)
+    folder.mkdir(parents=True, exist_ok=True)
+    cfg = dict(workers=workers, seed=seed, sector=sector, limit=limit, difficulty=difficulty)
+    path = folder / "state.json"
+    if path.exists():
+        state = json.loads(path.read_text())
+        if state["config"] != cfg:
+            raise ValueError("resume configuration mismatch")
+    else:
+        start = time()
+        state = dict(config=cfg, start=start, end=start + 3600 * hours, generation=0, parents=[base])
+        store(path, state)
+    with ThreadPoolExecutor(workers) as pool:
+        while time() < state["end"]:
+            i = state["generation"]
+            rng = Random(seed + i)
+            parents = state["parents"]
+            population = parents[: max(1, workers // 3)]
+            while len(population) < workers:
+                p = mutate(rng, rng.choice(parents if rng.random() < 0.9 else [base]), space)
+                if p not in population:
+                    population.append(p)
+            results = list(
+                pool.map(
+                    evaluate,
+                    [
+                        dict(seed=seed + i, sector=sector, limit=limit, policy=p, difficulty=difficulty)
+                        for p in population
+                    ],
+                )
+            )
+            ranked = sorted((r for r in results if "error" not in r), key=fitness, reverse=True)
+            if not ranked:
+                raise RuntimeError(results[0])
+            store(folder / f"{i:06}.json", dict(generation=i, finished=time(), results=results))
+            state.update(
+                generation=i + 1,
+                parents=[r["policy"] for r in ranked[: max(1, workers // 3)]],
+                last=time(),
+            )
+            store(path, state)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("folder", type=Path)
+    parser.add_argument("--hours", type=float, default=16)
+    parser.add_argument("--workers", type=int, default=6)
+    parser.add_argument("--seed", type=int, default=2600000)
+    parser.add_argument("--sector", default="planetaryTerminal")
+    parser.add_argument("--limit", type=int, default=90000)
+    parser.add_argument("--difficulty", default="eradication")
+    args = parser.parse_args()
+    if args.workers < 2 or min(args.hours, args.limit) <= 0:
+        parser.error("need at least two workers and positive budgets")
+    run(**vars(args))

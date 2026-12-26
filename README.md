@@ -1,41 +1,33 @@
 # Mindustry 自动控制
 
-在 Mindustry v160.8 原版赛普罗进攻关卡中，用 CPU 搜索可以阅读和复验的建设、调度和突袭参数。当前版本可以从一个独立关卡开局自动建设、生产、供弹和指挥空军。**尚未占领行星发射终端，也未从新战役连续推进到终端。**
+在原版 v160.8 赛普罗战役地图上，用 CPU 训练可读的建造、物流和作战策略。当前以**空载单关**为验收条件。已在真菌通道完成毁灭难度占领，行星发射终端仍在研究防守和扩产。
 
-在已选的五张地图上，用全新种子做了 100 对毁灭难度复验。部署策略占领 **76/100**，直飞基准占领 **38/100**。每局限 48000 tick。该统计只覆盖独立开局的五张图，未计入尚未攻克的终端与 Naval Fortress。[分图成绩与失败记录](docs/flight.md)
+## 运行和观看
 
-## 运行
-
-Linux、JDK 17、Python 3.12。首次构建校验游戏 JAR 并在需要时下载 JDK。训练和复验只需要 Python 标准库。
+Linux、JDK 17、Python 3.12。首次构建校验游戏 JAR 并按需下载 JDK。控制器仅用 Python 标准库。
 
 ```bash
 bash scripts/bootstrap.sh
-python3 -m flight.replay --sector fungalPass --seed 950000
-python3 -m flight.replay --sector infestedCanyons --seed 18000000 --trace runs/infested.jsonl
+python3 -m flight.replay --sector fungalPass --seed 1 --trace runs/empty-pass.jsonl
+python3 -m flight.replay --sector planetaryTerminal --seed 1 --limit 90000
+python3 -m flight.replay --sector fungalPass --seed 1 --desktop runs/desktop-pass
 python3 -m unittest discover -s tests -v
 ```
 
-可将关卡换成 `extractionOutpost`、`perilousHarbor`、`overgrowth` 或 `infestedCanyons`。每次创建临时无界面存档。可选的 `--trace` 需要新文件名，避免覆盖已有复盘。默认使用毁灭难度、RTS 进攻 AI、全科技和预设发射物资，省略前置关卡与发射费用。只将游戏原生占领事件记作通关。程序输出逐局 JSON，包括出击时间、目标、派遣数量、核心损伤、占领和失守状态。
+每局使用新存档、核心核子、全科技、RTS 进攻 AI 和默认毁灭难度。可用 `--difficulty normal` 或 `--difficulty hard` 切换难度。跳过前置关和发射费用，核心开局库存必须全零，禁止建造 Landing Pad。保留原图设施、原生任务和波次触发条件。仅游戏占领事件算通关。
 
-在桌面上实时观看同一策略，使用一个新的运行目录：
-
-```bash
-python3 -m flight.replay --sector fungalPass --seed 950000 --desktop runs/desktop-fungal-pass
-```
-
-运行目录保存独立存档、`trace.jsonl` 和 `game.log`。策略结束后窗口会保留，关闭窗口即可结束进程。桌面版使用实时步进，同种子的过程可能与固定步进复验不同。
+桌面验收需指定新目录，保存独立存档、`trace.jsonl` 和 `game.log`。策略结束后窗口保留至手动关闭。实时步进与无界面固定步进可能产生不同结果。`--trace` 要求新文件，记录开局、行动、回执、累计入库、队伍与战果。
 
 ## 训练与复验
 
-[实验设计、逐局记录与结果](docs/flight.md) · [底层操作接口](game_bridge/README.md)
-
 ```bash
-python3 -m flight.curriculum runs/my-training --rounds 32 --repeats 6
-python3 -m flight.report runs/my-training
-python3 -m flight.replay --policy runs/my-training/policy.json --verify runs/my-check --seed 960000
+python3 -m flight.evolve runs/pass-training --sector fungalPass --workers 6 --hours 2 --seed 2900000 --limit 220000
+python3 -m flight.evolve runs/terminal-training --workers 6 --hours 16
+python3 -m flight.replay --verify runs/paired-check --seed 3900000 --repeats 12
 ```
 
-- `game_bridge/` 负责游戏规则、观测、核心机施工与原生 RTS 命令。
-- `flight/` 负责布局、产线、调度、路线搜索和对照评估。五张部署地图共用控制器，终端的远程采矿和四级产线试验使用专用布置。
-- `exports/flight/` 保存训练产物和可复核的数据。较大的冻结环境写入本地 `runs/`。
-- 先前的训练器与测试放在 `archive/legacy/`。新训练无须加载旧模型。见[旧版说明](LEGACY.md)与[归档索引](archive/README.md)。
+- `flight/grid.py` 从矿格、障碍、建筑占地和敌方核心禁区规划钻头、加工厂和有向传送带。合流时为下游整段保留输送能力。
+- `flight/settle.py` 按游戏回读造价补采、施工、供弹和修复。`flight/army.py` 负责真菌通道的工厂、升级和编队，部分布局依赖该图的既有电网与矿区。
+- `flight/evolve.py` 用每代相同游戏种子比较候选，按占领、敌方核心、存活、有效产能和距离选择父代。重复原命令从已完成代继续，截止时间保存在 state.json。复验对照关闭外圈扩建，单独保留开局矿线。
+- `exports/settle/policy.json` 是当前策略。未收录地图仅执行通用采集与加工。终端目前只有生产与防御策略。
+- [游戏接口](game_bridge/README.md) · [历史实验](docs/flight.md)。`exports/flight` 和提交 `f08f1c0` 使用旧版高载荷条件，历史成绩不能用于空载验收。更早的训练器见 [归档](archive/README.md)。

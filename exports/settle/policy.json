@@ -1,0 +1,23 @@
+{
+  "fungalPass": {
+    "unit": "horizon",
+    "squad": 14,
+    "command": "ATTACK",
+    "guards": 2,
+    "copper": 7,
+    "lead": 6,
+    "press": 3,
+    "outer": 3
+  },
+  "planetaryTerminal": {
+    "copper": 10,
+    "lead": 8,
+    "press": 4,
+    "smelt": 0,
+    "arc": 5,
+    "hail": 10,
+    "duo": 10,
+    "outer": 2,
+    "ammo": "copper"
+  }
+}

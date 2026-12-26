@@ -138,6 +138,7 @@ final class Campaign {
                     Item item = content.getByName(ContentType.item, entry.key);
                     if (item == null || !entry.value.isNumber()) return "invalid-supplies";
                     int amount = entry.value.asInt();
+                    if (exercise && entry.value.asDouble() != 0) return "empty-launch-required";
                     if (amount < 0 || amount > target.planet.launchCapacityMultiplier *
                             launchCore.itemCapacity) return "launch-capacity";
                     launch.add(item, amount);
@@ -430,7 +431,7 @@ final class Campaign {
     }
 
     private boolean allowed(Block block) {
-        return block.unlockedNowHost() && block.environmentBuildable() && block.isPlaceable() &&
+        return !(training && block == Blocks.landingPad) && block.unlockedNowHost() && block.environmentBuildable() && block.isPlaceable() &&
             !block.privileged && !(block instanceof CoreBlock);
     }
 
@@ -607,18 +608,21 @@ final class Campaign {
     }
 
     Jval map() {
-        Jval terrain = Jval.newArray(), ore = Jval.newArray(), metadata = Jval.newObject();
+        Jval surface = Jval.newArray(), terrain = Jval.newArray(), ore = Jval.newArray(), metadata = Jval.newObject();
         for (Item item : content.items()) {
             metadata.put(Character.toString((char)('A' + item.id)), item.name);
         }
         for (int y = 0; y < world.height(); y++) {
-            StringBuilder row = new StringBuilder(), deposits = new StringBuilder();
+            StringBuilder land = new StringBuilder(), row = new StringBuilder(), deposits = new StringBuilder();
             for (int x = 0; x < world.width(); x++) {
                 Tile tile = world.tile(x, y);
                 row.append(!world.isInMapArea(x, y) || world.getDarkness(x, y) >= 3 ? 'X'
                     : tile.block().isStatic() ? '#' : tile.floor().isLiquid ? '~' : '.');
+                // Shallow water can carry belts and drills even though it is liquid.
+                land.append(tile.floor().placeableOn && !tile.floor().isDeep() ? '.' : '#');
                 deposits.append(tile.drop() == null ? '.' : (char)('A' + tile.drop().id));
             }
+            surface.add(land.toString());
             terrain.add(row.toString());
             ore.add(deposits.toString());
         }
@@ -642,7 +646,7 @@ final class Campaign {
                 }
             });
         }
-        return Jval.newObject().put("terrain", terrain).put("ore", ore).put("ore_types", metadata)
+        return Jval.newObject().put("ground", surface).put("terrain", terrain).put("ore", ore).put("ore_types", metadata)
             .put("spawns", spawns).put("approaches", approaches);
     }
 
@@ -681,7 +685,7 @@ final class Campaign {
                 Jval entry = point(building.tile).put("block", building.block.name).put("size", building.block.size)
                     .put("rotation", building.rotation).put("health", building.health).put("team", building.team.id)
                     .put("max_health", building.maxHealth);
-                if (building.block == Blocks.unloader || building.block == Blocks.airFactory ||
+                if (building.block == Blocks.unloader || building.block instanceof mindustry.world.blocks.units.UnitFactory ||
                         building.block == Blocks.additiveReconstructor || building.block == Blocks.multiplicativeReconstructor ||
                         building.block == Blocks.overdriveDome || building.block == Blocks.rtgGenerator ||
                         building.block == Blocks.exponentialReconstructor || building.block == Blocks.cryofluidMixer ||
@@ -772,7 +776,7 @@ final class Campaign {
         area.add(state.rules.limitWidth);
         area.add(state.rules.limitHeight);
         var enemyRules = state.rules.teams.get(state.rules.waveTeam);
-        return Jval.newObject().put("rts", enemyRules.rtsAi)
+        return Jval.newObject().put("rts_enabled", sector.planet.campaignRules.rtsAI).put("rts", enemyRules.rtsAi)
             .put("enemy_health", enemyRules.unitHealthMultiplier)
             .put("enemy_build", enemyRules.unitBuildSpeedMultiplier)
             .put("exclusion", state.rules.enemyCoreBuildRadius / tilesize)
