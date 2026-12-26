@@ -17,6 +17,14 @@ python3 -m unittest discover -s tests -v
 
 可将关卡换成 `extractionOutpost`、`perilousHarbor`、`overgrowth` 或 `infestedCanyons`。每次创建临时无界面存档。可选的 `--trace` 需要新文件名，避免覆盖已有复盘。默认使用毁灭难度、RTS 进攻 AI、全科技和预设发射物资，省略前置关卡与发射费用。只将游戏原生占领事件记作通关。程序输出逐局 JSON，包括出击时间、目标、派遣数量、核心损伤、占领和失守状态。
 
+在桌面上实时观看同一策略，使用一个新的运行目录：
+
+```bash
+python3 -m flight.replay --sector fungalPass --seed 950000 --desktop runs/desktop-fungal-pass
+```
+
+运行目录保存独立存档、`trace.jsonl` 和 `game.log`。策略结束后窗口会保留，关闭窗口即可结束进程。桌面版使用实时步进，同种子的过程可能与固定步进复验不同。
+
 ## 训练与复验
 
 [实验设计、逐局记录与结果](docs/flight.md) · [底层操作接口](game_bridge/README.md)

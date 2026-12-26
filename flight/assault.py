@@ -1,5 +1,6 @@
 """Repeated native attacks. A destroyed objective never substitutes for capture."""
 
+from contextlib import nullcontext
 from math import dist
 from .base import prepare, configure, LOAD_PROGRAM, sand_supply
 from .escort import facilities, restock
@@ -30,12 +31,17 @@ def assault(
     reserve=0,
     portable=False,
     log=None,
+    transport=None,
 ):
     if escort and not mine:
         raise ValueError("escorts require the terminal outpost")
     if mine and (not expand or sector != "planetaryTerminal"):
         raise ValueError("outpost requires the expanded terminal layout")
-    with LocalWorker(campaign=True, campaign_seed=seed) as worker:
+    with (
+        nullcontext(transport)
+        if transport is not None
+        else LocalWorker(campaign=True, campaign_seed=seed)
+    ) as worker:
         client, frame = launch(worker, difficulty, sector, refine, expand)
         o = frame["observation"]
         trace.start(

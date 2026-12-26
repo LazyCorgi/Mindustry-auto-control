@@ -110,7 +110,8 @@ final class Campaign {
 
     String open(String name, Jval supplies, String difficulty) {
         boolean exercise = difficulty != null;
-        if (exercise && (!headless || sector != null)) return "fresh-headless-worker-required";
+        if (exercise && sector != null)
+            return headless ? "fresh-headless-worker-required" : "fresh-desktop-required";
         SectorPreset preset = preset(name);
         if (preset == null) return "unknown-serpulo-sector";
         Sector target = preset.sector;
@@ -164,11 +165,9 @@ final class Campaign {
         lastResult = "";
 
         logic.reset();
-        if (headless) {
-            Time.setInternalTime(0);
-            Long seed = Long.getLong("autocontrol.campaign.seed");
-            if (seed != null) arc.math.Mathf.rand.setSeed(seed ^ target.id * 0x9E3779B97F4A7C15L);
-        }
+        if (headless) Time.setInternalTime(0);
+        Long seed = Long.getLong("autocontrol.campaign.seed");
+        if (seed != null) arc.math.Mathf.rand.setSeed(seed ^ target.id * 0x9E3779B97F4A7C15L);
         training = exercise;
         sector = target;
         if (existing) {
@@ -187,7 +186,13 @@ final class Campaign {
             Events.fire(new RulesLoadEvent(state.rules));
             logic.play();
             Events.fire(new SectorLaunchEvent(target));
-            Events.fire(Trigger.newGame);
+            if (realtime && exercise) {
+                // The desktop landing animation temporarily removes and restores the starter buildings.
+                CoreBuild core = state.rules.defaultTeam.core();
+                if (core != null) Core.camera.position.set(core);
+            } else {
+                Events.fire(Trigger.newGame);
+            }
         }
         target.planet.setLastSector(target);
         captured = target.info.wasCaptured && !state.rules.waves && !state.rules.attackMode;

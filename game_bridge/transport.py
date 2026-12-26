@@ -24,7 +24,7 @@ def java() -> str:
     return result
 
 
-def start_desktop(data: Path, ipc: Path, log_path: Path, *, campaign=False):
+def start_desktop(data: Path, ipc: Path, log_path: Path, *, campaign=False, campaign_seed=None):
     """Start the desktop game and return its process for FileTransport."""
     mods = data / "mods"
     mods.mkdir(parents=True, exist_ok=True)
@@ -37,6 +37,8 @@ def start_desktop(data: Path, ipc: Path, log_path: Path, *, campaign=False):
     ]
     if campaign:
         command.append("-Dautocontrol.campaign=true")
+        if campaign_seed is not None:
+            command.append(f"-Dautocontrol.campaign.seed={campaign_seed}")
     with log_path.open("wb") as log:
         return subprocess.Popen(
             [*command, "-jar", str(ROOT / ".cache/Mindustry.jar")],
