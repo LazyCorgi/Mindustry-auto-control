@@ -58,3 +58,23 @@ python3 -m flight.transfer runs/recheck-transfer biomassFacility crateredBattleg
 ```
 
 每个训练目录的 manifest.json 保存配置、UTC 开始时间、实际持续秒数、完成代数、摘要、候选和文件摘要值。source.tar.gz 为该轮冻结的 Python 与 Java 源码。复跑历史版本时在空目录解压，复制本仓库 scripts 下的 bootstrap.sh 和 build.sh 至同名子目录，执行 bash scripts/bootstrap.sh，再按 manifest 中的参数启动 flight.evolve。游戏二进制不纳入源码包。历史版本与当前主线可能有差异。终端中 empty01 是初版，coast01 使用 --advanced，siege01 使用 --siege。
+
+## 训练总账
+
+2026-12-26 16:28 至 2026-12-27 08:29（北京时间）并行运行的九组 CPU 搜索共完成 19626 局，训练记录中 error 为零。下表不含独立复验、迁移试验和开发期间的单局探测。局数含探索失败，不能当作部署策略的胜率。每组点击实验名可查看参数和校验值。
+
+| 实验 | 关卡 | 难度 | 局数 | 占领 | 最高波次 |
+|---|---|---|---:|---:|---:|
+| [valley01](../exports/settle/valley01/manifest.json) | fungalPass | 毁灭 | 1908 | 1656 | 1 |
+| [tundra01](../exports/settle/tundra01/manifest.json) | frozenForest | 毁灭 | 1768 | 1302 | 15 |
+| [alpine01](../exports/settle/alpine01/manifest.json) | stainedMountains | 毁灭 | 2960 | 0 | 14 |
+| [crater01](../exports/settle/crater01/manifest.json) | crateredBattleground | 毁灭 | 2937 | 0 | 20 |
+| [crater02](../exports/settle/crater02/manifest.json) | crateredBattleground | 毁灭 | 5556 | 2 | 20 |
+| [biomass01](../exports/settle/biomass01/manifest.json) | biomassFacility | 困难 | 1218 | 4 | 20 |
+| [empty01](../exports/settle/empty01/manifest.json) | planetaryTerminal | 毁灭 | 2064 | 0 | 10 |
+| [coast01](../exports/settle/coast01/manifest.json) | planetaryTerminal | 毁灭 | 984 | 0 | 11 |
+| [siege01](../exports/settle/siege01/manifest.json) | planetaryTerminal | 毁灭 | 231 | 0 | 10 |
+
+终端三轮合计 3279 局。coast01 只有 14 局发出部队。siege01 将空军工厂、卸载器和供电点的空间预先保留，满足成本后优先施工，159 局派出部队，单局最多 24 架。该轮新增了敌方核心最低血量观测，所有局记录的伤害均为零。部署版选择了搜索中反复出击的参数，用于复盘进攻失败。最高波次来自另一组防线。现有证据尚不能说明更多轻型飞机能穿过防空网。
+
+[三局验收轨迹](../exports/settle/traces/) 由当前部署参数生成。读取 .jsonl.gz 可逐步检查建造坐标、动作回执、库存、派兵与战果。真菌通道种子 1 于 81094 tick 占领，扩建至 121094 tick。冰冻森林种子 7 于 91284 tick 占领。终端种子 5500000 派出 6 架飞机后失守。三局均为无界面固定步进。另在 Xvfb 中执行桌面版 3600 tick 冒烟测试，覆盖零库存、采矿、施工和日志读写，未做完整桌面战役验收。

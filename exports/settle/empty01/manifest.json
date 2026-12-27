@@ -1,0 +1,70 @@
+{
+  "config": {
+    "workers": 6,
+    "seed": 2600000,
+    "sector": "planetaryTerminal",
+    "limit": 90000,
+    "difficulty": "eradication"
+  },
+  "generations": 344,
+  "start": "2026-12-26T08:28:38.039955+00:00",
+  "elapsed": 57665.32,
+  "sha256": "a664a86e13ff2aee2822b274a3ba67dace47e360f7f8a158554262d41ac9c7d9",
+  "source_sha256": "44b8243bac7a12ee5475902d0c727025eccc7ba28c62256ce01553a352a1576e",
+  "summary": {
+    "episodes": 2064,
+    "errors": 0,
+    "captures": 0,
+    "losses": 2064,
+    "median_capture_tick": null,
+    "mean_tick": 46748.7,
+    "mean_peak_active": 27.13,
+    "mean_radius": 92.35,
+    "best_wave": 10,
+    "mean_received": {
+      "copper": 1863.59,
+      "lead": 1615.8,
+      "graphite": 202.49,
+      "silicon": 31.95,
+      "titanium": 0.01
+    }
+  },
+  "candidate": {
+    "policy": {
+      "ammo": "graphite",
+      "arc": 1,
+      "copper": 13,
+      "duo": 10,
+      "dx": -2,
+      "dy": -5,
+      "early": 0,
+      "hail": 4,
+      "lead": 7,
+      "mender": 2,
+      "outer": 4,
+      "press": 6,
+      "repair": 4,
+      "scatter": 7,
+      "smelt": 3,
+      "walls": 16
+    },
+    "training": {
+      "episodes": 8,
+      "errors": 0,
+      "captures": 0,
+      "losses": 8,
+      "median_capture_tick": null,
+      "mean_tick": 54289.75,
+      "mean_peak_active": 26.38,
+      "mean_radius": 130.4,
+      "best_wave": 9,
+      "mean_received": {
+        "copper": 2032,
+        "lead": 1345.75,
+        "graphite": 357.88,
+        "silicon": 0,
+        "titanium": 0
+      }
+    }
+  }
+}

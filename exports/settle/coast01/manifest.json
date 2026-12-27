@@ -1,0 +1,82 @@
+{
+  "config": {
+    "workers": 4,
+    "seed": 3400000,
+    "sector": "planetaryTerminal",
+    "limit": 90000,
+    "difficulty": "eradication",
+    "advanced": true
+  },
+  "generations": 246,
+  "start": "2026-12-26T11:54:48.587490+00:00",
+  "elapsed": 41520.31,
+  "sha256": "1958afa6997733e553af0666e1f3198193282491009ba8ee404f7535a7d2bf01",
+  "source_sha256": "6c7e78f440afe060110ce16dd86e3416d8bce4c04ee172d363828744b8238c51",
+  "summary": {
+    "episodes": 984,
+    "errors": 0,
+    "captures": 0,
+    "losses": 984,
+    "median_capture_tick": null,
+    "mean_tick": 45155.19,
+    "mean_peak_active": 32.82,
+    "mean_radius": 69.9,
+    "best_wave": 11,
+    "mean_received": {
+      "copper": 2212.65,
+      "lead": 1491.9,
+      "graphite": 207.21,
+      "silicon": 174.01,
+      "titanium": 328.74
+    }
+  },
+  "candidate": {
+    "policy": {
+      "ammo": "copper",
+      "arc": 12,
+      "battery": 4,
+      "command": "ATTACK",
+      "copper": 10,
+      "duo": 6,
+      "dx": 1,
+      "dy": -5,
+      "early": 2,
+      "flight": 0,
+      "guards": 4,
+      "hail": 3,
+      "lancer": 3,
+      "lead": 7,
+      "line": 12,
+      "mender": 2,
+      "outer": 2,
+      "power": 3,
+      "press": 0,
+      "repair": 4,
+      "ripple": 2,
+      "scatter": 4,
+      "smelt": 2,
+      "squad": 8,
+      "titanium": 4,
+      "unit": "flare",
+      "walls": 6
+    },
+    "training": {
+      "episodes": 9,
+      "errors": 0,
+      "captures": 0,
+      "losses": 9,
+      "median_capture_tick": null,
+      "mean_tick": 48299.89,
+      "mean_peak_active": 26.78,
+      "mean_radius": 62.04,
+      "best_wave": 8,
+      "mean_received": {
+        "copper": 2139.67,
+        "lead": 1335.67,
+        "graphite": 195,
+        "silicon": 147.56,
+        "titanium": 326.22
+      }
+    }
+  }
+}

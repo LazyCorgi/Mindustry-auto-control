@@ -1,0 +1,34 @@
+{
+  "config": {
+    "workers": 3,
+    "seed": 3800000,
+    "sector": "planetaryTerminal",
+    "limit": 90000,
+    "difficulty": "eradication",
+    "siege": true
+  },
+  "generations": 77,
+  "start": "2026-12-26T19:55:35.812072+00:00",
+  "elapsed": 12247.71,
+  "sha256": "0501ab7c6f7c1d2b6d0fd2176576f340460a4162b48428b50e317332560f519f",
+  "source_sha256": "aa49ecfbccb1304cb6179062a85180244b7923e70b7ce736991304b323abfce5",
+  "summary": {
+    "episodes": 231,
+    "errors": 0,
+    "captures": 0,
+    "losses": 231,
+    "median_capture_tick": null,
+    "mean_tick": 45554.41,
+    "mean_peak_active": 32.88,
+    "mean_radius": 69.06,
+    "best_wave": 10,
+    "mean_received": {
+      "copper": 2220.08,
+      "lead": 1546.76,
+      "graphite": 195.19,
+      "silicon": 260.58,
+      "titanium": 222.57
+    }
+  },
+  "candidate": null
+}
